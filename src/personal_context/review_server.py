@@ -118,15 +118,18 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeError):
             raise ValueError("Request body must be valid UTF-8 JSON") from None
 
-    def import_upload(self, operation):
+    def import_upload(self, operation, query):
         if self.headers.get("Content-Encoding") is not None:
             raise ValueError("Compressed uploads are unsupported")
         content_type = self.media_type()
-        format = {"application/x-ndjson": "jsonl", "application/mbox": "mbox"}.get(content_type)
+        format = {"application/x-ndjson": "jsonl", "application/mbox": "mbox",
+                  "text/csv": "discord-csv"}.get(content_type)
         if format is None:
-            raise ValueError("Use application/x-ndjson or application/mbox")
+            raise ValueError("Use application/x-ndjson, application/mbox, or text/csv")
+        mapping_fields = ("contact", "thread") if format == "discord-csv" else ()
+        fields(query, mapping_fields)
         payload = self.read_body(content_type, MAX_REVIEW_IMPORT_BYTES)
-        options = dict(db=self.server.db, owner=self.server.owner, format=format)
+        options = dict(db=self.server.db, owner=self.server.owner, format=format, **query)
         if operation == "preview":
             return preview_review_import(payload, **options)
         digests = self.headers.get_all("X-Import-Preview", [])
@@ -158,8 +161,7 @@ class Handler(BaseHTTPRequestHandler):
             path = parsed.path.strip("/").split("/")
             if path[:2] == ["api", "import"]:
                 if method == "POST" and path[2:] in (["preview"], ["apply"]):
-                    fields(query, ())
-                    self.reply(200, self.import_upload(path[2]))
+                    self.reply(200, self.import_upload(path[2], query))
                 else:
                     self.reply(404, {"error": "Unknown route"})
                 return

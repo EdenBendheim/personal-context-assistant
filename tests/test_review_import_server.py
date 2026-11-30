@@ -126,6 +126,24 @@ class ReviewImportServerTests(unittest.TestCase):
         duplicate_status, duplicate = self.request(preview_path, payload)
         self.assertEqual((duplicate_status, duplicate["would_insert"], duplicate["duplicates"]), (200, 0, 5))
 
+    def test_discord_csv_uses_launch_owner_and_rejects_changed_or_missing_mapping(self):
+        payload = b'ID,Timestamp,Contents\n1,2026-09-01 12:00:00,Synthetic Thursday meetup\n'
+        preview = "/api/import/preview"
+        csv_headers = {"Content-Type": "text/csv"}
+        query = f"?contact={CONTACT}&thread=channel-1"
+        for invalid in ("", "?thread=channel-1", query + f"&owner={OWNER}", query + "&thread=collision"):
+            self.assertEqual(self.request(preview + invalid, payload, **csv_headers)[0], 400)
+        original = self.db.read_bytes()
+        status, report = self.request(preview + query, payload, **csv_headers)
+        self.assertEqual((status, report["format"], report["would_insert"]), (200, "discord-csv", 1))
+        self.assertEqual(self.db.read_bytes(), original)
+        headers = csv_headers | {"X-Import-Preview": report["preview_sha256"]}
+        self.assertEqual(self.request("/api/import/apply" + query.replace("channel-1", "channel-2"),
+                                      payload, **headers)[0], 409)
+        status, report = self.request("/api/import/apply" + query, payload, **headers)
+        self.assertEqual((status, report["inserted"]), (200, 1))
+        self.assertEqual(self.request("/api/contacts")[1]["contacts"][0]["contact"], CONTACT)
+
     def test_mbox_demo_produces_cited_review_with_only_owner_history(self):
         fixture = Path(__file__).resolve().parents[1] / "examples" / "synthetic-mail.mbox.example"
         payload = fixture.read_bytes()
