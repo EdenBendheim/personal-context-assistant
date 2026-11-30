@@ -11,8 +11,9 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from .import_staging import stage_records
-from .memory import nonempty
-from .messages import ImportRecord, Message, scan_discord_csv, scan_jsonl, scan_jsonl_lines, scan_mbox
+from .memory import nonempty, scope
+from .messages import (ImportRecord, Message, scan_discord_csv, scan_discord_csv_lines,
+                       scan_jsonl, scan_jsonl_lines, scan_mbox)
 from .store import Store
 
 
@@ -43,7 +44,7 @@ def _records(path, format, owner, contact, thread):
     raise ValueError("Unsupported import format")
 
 
-def _inspect(staged, connection, format, db, *, scope_owner=None):
+def _inspect(staged, connection, format, db, *, scope_owner=None, mapping=None):
     snapshot = hashlib.sha256()
 
     def remember(*fields):
@@ -52,9 +53,14 @@ def _inspect(staged, connection, format, db, *, scope_owner=None):
     remember("import-preview-v1", format, str(db))
     if scope_owner is not None:
         remember("review-owner-v1", scope_owner)
+    if mapping is not None:
+        remember("discord-mapping", mapping)
     staged.reset_plan()
     report = dict(format=format, valid=0, invalid=0, skipped=0, duplicates=0, conflicts=0,
                   would_insert=0, errors=[], skip_reasons={})
+
+    if mapping is not None:
+        report["mapping"] = mapping
 
     def add_error(number, reason):
         if len(report["errors"]) < MAX_REPORTED_ERRORS:
@@ -103,21 +109,21 @@ def _inspect(staged, connection, format, db, *, scope_owner=None):
     return report
 
 
-def _inspect_path(staged, db, format, *, scope_owner=None):
+def _inspect_path(staged, db, format, *, scope_owner=None, mapping=None):
     if not db.exists():
-        return _inspect(staged, None, format, db, scope_owner=scope_owner)
+        return _inspect(staged, None, format, db, scope_owner=scope_owner, mapping=mapping)
     with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as connection:
         connection.execute("BEGIN")
         # Fail consistently even for empty exports against an unsupported store.
         connection.execute("SELECT source, id, fingerprint FROM messages LIMIT 0")
-        return _inspect(staged, connection, format, db, scope_owner=scope_owner)
+        return _inspect(staged, connection, format, db, scope_owner=scope_owner, mapping=mapping)
 
 
 @contextmanager
-def _planned(records, db, format, *, scope_owner=None):
+def _planned(records, db, format, *, scope_owner=None, mapping=None):
     destination = Path(db).resolve()
     with stage_records(records) as staged:
-        yield destination, staged, _inspect_path(staged, destination, format, scope_owner=scope_owner)
+        yield destination, staged, _inspect_path(staged, destination, format, scope_owner=scope_owner, mapping=mapping)
 
 
 def plan_import(path: str | Path, *, db: str | Path, format: str = "jsonl",
@@ -136,10 +142,27 @@ def preview_import(path: str | Path, *, db: str | Path, format: str = "jsonl",
         return report | {"preview": True, "inserted": 0}
 
 
-def _uploaded_records(payload, format, owner):
+def _review_mapping(format, owner, contact, thread):
+    if format != "discord-csv":
+        if contact is not None or thread is not None:
+            raise ValueError("Contact and channel mapping are only used for Discord CSV")
+        return None
+    _, contact = scope(owner, contact)
+    thread = nonempty(thread, "Channel ID")
+    if any(len(value) > 256 or not value.isprintable() for value in (contact, thread)):
+        raise ValueError("Contact and channel IDs must be printable and at most 256 characters")
+    return dict(contact=contact, thread=thread)
+
+
+def _uploaded_records(payload, format, owner, mapping):
     if format == "jsonl":
         with io.StringIO(payload.decode("utf-8-sig", errors="surrogateescape"), newline=None) as stream:
             yield from scan_jsonl_lines(stream)
+    elif format == "discord-csv":
+        content = payload.decode("utf-8-sig", errors="surrogateescape")
+        with io.StringIO(content, newline="") as stream:
+            yield from scan_discord_csv_lines(stream, author=owner, recipient=mapping["contact"],
+                                              thread=mapping["thread"])
     elif format == "mbox":
         if not payload.startswith(b"From "):
             yield ImportRecord(1, error="MBOX must start with a From envelope line")
@@ -153,10 +176,10 @@ def _uploaded_records(payload, format, owner):
         raise ValueError("Unsupported review import format")
 
 
-def _review_records(payload, owner, format):
+def _review_records(payload, owner, format, mapping):
     if not isinstance(payload, bytes) or not 0 < len(payload) <= MAX_REVIEW_IMPORT_BYTES:
         raise ValueError(f"Review import must be between 1 and {MAX_REVIEW_IMPORT_BYTES:,} bytes")
-    for record in _uploaded_records(payload, format, owner):
+    for record in _uploaded_records(payload, format, owner, mapping):
         message = record.message
         if message is None or owner in (message.author, message.recipient):
             yield record
@@ -164,11 +187,13 @@ def _review_records(payload, owner, format):
             yield ImportRecord(record.number, error="Message does not involve the review owner")
 
 
-def preview_review_import(payload: bytes, *, db: str | Path, owner: str, format: str = "jsonl") -> dict:
+def preview_review_import(payload: bytes, *, db: str | Path, owner: str, format: str = "jsonl",
+                          contact: str | None = None, thread: str | None = None) -> dict:
     """Inspect a bounded upload in the launch owner's scope."""
     scope_owner = nonempty(owner, "Owner").casefold()
-    records = _review_records(payload, scope_owner, format)
-    with _planned(records, db, format, scope_owner=scope_owner) as (_, _, report):
+    mapping = _review_mapping(format, scope_owner, contact, thread)
+    records = _review_records(payload, scope_owner, format, mapping)
+    with _planned(records, db, format, scope_owner=scope_owner, mapping=mapping) as (_, _, report):
         return report | {"preview": True, "inserted": 0}
 
 
@@ -180,14 +205,16 @@ def apply_import(path: str | Path, *, db: str | Path, expected_preview: str | No
 
 
 def apply_review_import(payload: bytes, *, db: str | Path, owner: str, expected_preview: str,
-                        format: str = "jsonl") -> dict:
+                        format: str = "jsonl", contact: str | None = None,
+                        thread: str | None = None) -> dict:
     """Apply a checked upload to the existing review database."""
     scope_owner = nonempty(owner, "Owner").casefold()
-    records = _review_records(payload, scope_owner, format)
-    return _apply_records(records, db, format, expected_preview, scope_owner=scope_owner)
+    mapping = _review_mapping(format, scope_owner, contact, thread)
+    records = _review_records(payload, scope_owner, format, mapping)
+    return _apply_records(records, db, format, expected_preview, scope_owner=scope_owner, mapping=mapping)
 
 
-def _apply_records(records, db, format, expected_preview, *, scope_owner=None):
+def _apply_records(records, db, format, expected_preview, *, scope_owner=None, mapping=None):
     if (scope_owner is not None or expected_preview is not None) and (
             not isinstance(expected_preview, str) or re.fullmatch(r"[0-9a-f]{64}", expected_preview) is None):
         raise ValueError("Expected preview must be a lowercase SHA-256 digest")
@@ -196,7 +223,7 @@ def _apply_records(records, db, format, expected_preview, *, scope_owner=None):
         if expected_preview is not None and report["preview_sha256"] != expected_preview:
             raise StaleImportPreview("Import preview is stale or blocked; run preview again")
 
-    with _planned(records, db, format, scope_owner=scope_owner) as (destination, staged, report):
+    with _planned(records, db, format, scope_owner=scope_owner, mapping=mapping) as (destination, staged, report):
         require_match(report)
         if not report["ready"]:
             return report | {"preview": False, "inserted": 0}
@@ -209,7 +236,7 @@ def _apply_records(records, db, format, expected_preview, *, scope_owner=None):
             with store.connection:
                 store.connection.execute("BEGIN IMMEDIATE")
                 # Replan from the same parsed records in the writer snapshot.
-                report = _inspect(staged, store.connection, format, destination, scope_owner=scope_owner)
+                report = _inspect(staged, store.connection, format, destination, scope_owner=scope_owner, mapping=mapping)
                 require_match(report)
                 if not report["ready"]:
                     raise ValueError(ID_CONFLICT + "; no messages imported")

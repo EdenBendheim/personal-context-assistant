@@ -141,3 +141,30 @@ class ReviewImportTests(unittest.TestCase):
         self.assertFalse(report["ready"])
         self.assertEqual(report["errors"], [{"record": 1, "reason": "Unsupported text character encoding"}])
         self.assertFalse(self.db.exists())
+
+    def test_discord_review_assigns_owner_and_binds_mapping_to_preview(self):
+        payload = b'ID,Timestamp,Contents\n1,2026-09-01 12:00:00,"Synthetic demo, Thursday"\n'
+        options = dict(db=self.db, owner=OWNER, format="discord-csv", contact=CONTACT.upper(),
+                       thread="channel-1")
+        with closing(Store(str(self.db))) as store:
+            preview = preview_review_import(payload, **options)
+            self.assertEqual(preview["mapping"], dict(contact=CONTACT, thread="channel-1"))
+            digest = preview["preview_sha256"]
+            for changed in (dict(contact="different@example.invalid"), dict(thread="channel-2")):
+                with self.assertRaises(StaleImportPreview):
+                    apply_review_import(payload, expected_preview=digest, **(options | changed))
+            result = apply_review_import(payload, expected_preview=digest, **options)
+            self.assertEqual(result["inserted"], 1)
+            row = store.connection.execute("SELECT author, recipient, thread FROM messages").fetchone()
+            self.assertEqual(tuple(row), (OWNER, CONTACT, "channel-1"))
+
+    def test_discord_mapping_is_required_even_for_a_header_only_export(self):
+        payload = b'ID,Timestamp,Contents\n'
+        options = dict(db=self.db, owner=OWNER, format="discord-csv")
+        for changes in (dict(contact=OWNER, thread="channel"), dict(contact=CONTACT),
+                        dict(contact=CONTACT, thread="\x00"), dict(contact=CONTACT, thread="x"*257)):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                preview_review_import(payload, **options, **changes)
+        first = preview_review_import(payload, **options, contact=CONTACT, thread="first")
+        second = preview_review_import(payload, **options, contact=CONTACT, thread="second")
+        self.assertNotEqual(first["preview_sha256"], second["preview_sha256"])
