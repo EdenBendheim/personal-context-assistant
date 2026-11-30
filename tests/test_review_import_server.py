@@ -169,3 +169,25 @@ class ReviewImportServerTests(unittest.TestCase):
 
         _, replay = self.request("/api/import/preview", payload, **headers)
         self.assertEqual((replay["would_insert"], replay["duplicates"], replay["skipped"]), (0, 3, 3))
+
+    def test_discord_demo_cites_the_mapped_conversation_only(self):
+        payload = (Path(__file__).resolve().parents[1] / "examples" / "synthetic-discord.csv").read_bytes()
+        query = "?contact=alex@example.invalid&thread=demo-channel"
+        headers = {"Content-Type": "text/csv"}
+        status, preview = self.request("/api/import/preview" + query, payload, **headers)
+        self.assertEqual((status, preview["would_insert"], preview["skipped"]), (200, 2, 1))
+        status, applied = self.request("/api/import/apply" + query, payload,
+                                       **(headers | {"X-Import-Preview": preview["preview_sha256"]}))
+        self.assertEqual((status, applied["inserted"]), (200, 2))
+        receipt = self.request("/api/import/preview" + query, payload, **headers)[1]
+        self.assertEqual((receipt["would_insert"], receipt["duplicates"]), (0, 2))
+
+        draft = dict(contact="alex@example.invalid", before="2026-09-02T00:00:00Z",
+                     query="Thursday demo", mode="context")
+        status, review = self.request("/api/reviews", json.dumps(draft).encode(),
+                                      **{"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        evidence = review["original"]["packet"]["evidence"]
+        self.assertEqual(len(evidence), 2)
+        self.assertTrue(any("start with the example" in item["text"] for item in evidence))
+        self.assertTrue(all(item["provenance"]["source"] == "discord" for item in evidence))

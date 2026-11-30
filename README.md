@@ -2,6 +2,11 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**November 29 Discord imports** — Preview an outbound Discord CSV in the
+browser with an explicit contact and channel. The preview shows the mapping
+and reports malformed CSV records by line. The imported messages can be
+cited in a draft. [Try the walkthrough](#try-a-browser-discord-import)
+
 **November 24 MBOX imports** — Preview a small Gmail or standard MBOX export
 in the browser, see why records were skipped, and draft from the imported
 conversation. [Try the synthetic MBOX walkthrough](#try-a-browser-mbox-import)
@@ -504,22 +509,51 @@ PYTHONPATH=src python3 -m personal_context.review_server \
    draft cites the two imported messages for Alex.
 3. Preview the same MBOX again to see three duplicates and zero new messages.
 
-Browser imports accept raw normalized JSONL or MBOX files up to 1 MiB. Extract
-an MBOX file from its archive before uploading. The MBOX reader uses `From` and
-`To` to select mail involving the launch owner. An outbound message can add one
-record per `To` recipient. An inbound message adds the owner’s copy. HTML-only
-mail is skipped, and attached or encapsulated mail is excluded from quoted
-bodies. Errors and conflicts block apply. The preview gives up to 100
-diagnostics with line numbers for JSONL and mail item numbers for MBOX.
-Use the [CLI import commands](#preview-before-importing) for larger files and
-Discord CSV. CLI MBOX imports include all `To` recipients.
+### Try a browser Discord import
+
+Start the local review server with a fresh temporary database.
+
+```sh
+demo_dir=$(mktemp -d)
+PYTHONPATH=src python3 -m personal_context.review_server \
+  --db "$demo_dir/messages.sqlite" --owner owner@example.invalid --port 0 --initialize
+```
+
+1. Under **Import messages**, select **Discord CSV** and choose
+   `examples/synthetic-discord.csv`. Enter `alex@example.invalid` for the contact
+   and `demo-channel` for the channel ID.
+2. Preview the file and check the displayed mapping. Expect two new messages
+   and one empty outbound record skipped. Click **Import reviewed messages**.
+3. Select Alex and create a review for `Thursday demo` with a cutoff of
+   `2026-09-02T00:00:00Z`. Inspect the Discord sources, including the multiline
+   agenda.
+
+For a real package, choose the CSV for one direct conversation and enter
+its channel ID. Reuse the same contact identifier across imports for that
+person. Discord’s package supplies the owner's outbound messages only.
+The server uses the launch owner as the author. Changing the contact or
+channel requires another preview.
+
+Browser imports accept raw normalized JSONL, MBOX, or Discord CSV files up
+to 1 MiB. Extract MBOX and CSV files from their archives before uploading.
+MBOX uses `From` and `To` to select mail involving the launch owner. An outbound
+message can add one record per `To` recipient, and an inbound message adds the
+owner’s copy. HTML-only mail is skipped, and attached or encapsulated mail is
+excluded from quoted bodies. CLI MBOX imports include all `To` recipients.
+
+Errors and conflicts block apply. The preview gives up to 100 diagnostics
+with line numbers for JSONL, starting line numbers for CSV, and mail item
+numbers for MBOX. CSV parsing stops at a quoting or field-size error because
+the next record boundary may be unclear. For larger files, use the CLI.
+[CLI import commands](#preview-before-importing)
 
 For local API clients, POST raw bytes to `/api/import/preview` and
-`/api/import/apply` with `application/x-ndjson` or `application/mbox` as the
-content type. Both calls require the bearer token. Apply also requires the
-preview's `preview_sha256` in `X-Import-Preview`. The server rechecks the
-selected format, normalized records, owner and duplicate decisions inside the
-write transaction. HTTP 409 means the client needs a fresh preview.
+`/api/import/apply` with `application/x-ndjson`, `application/mbox`, or
+`text/csv` as the content type. Supply URL-encoded `contact` and `thread`
+query parameters for CSV. Both calls require the bearer token. Apply also
+requires the preview's `preview_sha256` in `X-Import-Preview`. The server
+rechecks the format, normalized records, owner, mapping and duplicate
+decisions inside the write transaction. HTTP 409 requires a fresh preview.
 
 ### Edit memory in the workspace
 

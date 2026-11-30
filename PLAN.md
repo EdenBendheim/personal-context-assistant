@@ -11,7 +11,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Add importer error summaries and an explicit preview before committing an import.
 - [x] Bind optional guarded apply to a preview digest checked inside the write transaction.
 - [x] Stage CLI export records and duplicate keys on local disk, inspect every record and stream candidates into one transaction.
-- [x] Preview and apply bounded JSONL and MBOX uploads in the local review workspace.
+- [x] Preview and apply bounded JSONL, MBOX, and Discord CSV uploads in the local review workspace.
 - [x] Distinguish conflicting provider IDs from true duplicates and recheck conflicts atomically at apply time.
 - [x] Add conversation-level development/evaluation manifests and a fixed synthetic reply-context retrieval benchmark.
 - [x] Define contact-scoped, source-aware memory with immutable correction/withdrawal history.
@@ -157,3 +157,9 @@ count skipped records by reason. The synthetic demo covers group recipients,
 HTML-only mail, a duplicate preview and a cited draft. Browser uploads are
 still capped at 1 MiB, and larger files and Discord CSV use the CLI.
 Independent human reply ratings remain open.
+
+November 29 extended browser ingestion to outbound Discord CSV. The preview
+shows the contact and channel, and apply rechecks both. The synthetic example
+imports two messages and cites them in a draft. Browser uploads are still
+capped at 1 MiB. Incoming Discord messages require another source, such as
+normalized JSONL. Independent human reply ratings remain open.

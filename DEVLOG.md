@@ -1,5 +1,26 @@
 # Development log
 
+## November 29, 2026
+
+- Added browser import for outbound Discord CSV. The launch owner supplies
+  the author, and the contact and channel mapping are bound to the preview.
+  Editing either field clears the preview.
+- CSV diagnostics reject duplicate headers, report invalid UTF-8 by row,
+  and report malformed quoting at the start of the failing record.
+- The Chromium walkthrough imported two synthetic messages, skipped an
+  empty row, and cited both Discord messages in a draft. A mapping edit
+  disabled apply until another preview. The HTTP test verifies duplicate
+  previews and Discord source provenance.
+- All 212 Python tests, three JavaScript tests, 20 synthetic retrieval
+  cases, 13 scripted drafting cases, 12 source annotations, synthetic
+  demos and CLI CSV preview passed.
+- Browser uploads accept up to 1 MiB and the Discord package provides
+  outbound history. Independent human reply ratings are pending.
+- Interview explanation — “Discord exports give me my own messages, so I
+  ask the user to map each file to the right contact and channel. The app
+  previews that mapping and rechecks it before the messages become draft
+  sources.”
+
 ## November 24, 2026
 
 - Added a bounded MBOX import to the local review API and browser. Changing
