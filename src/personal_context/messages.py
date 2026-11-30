@@ -226,8 +226,17 @@ def scan_discord_csv(path: str | Path, *, author: str, recipient: str, thread: s
     Channel/contact mapping is supplied explicitly; incoming messages are not inferred.
     Export timestamps without a suffix are interpreted as UTC.
     """
-    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+    with Path(path).open(encoding="utf-8-sig", errors="surrogateescape", newline="") as stream:
         yield from scan_discord_csv_lines(stream, author=author, recipient=recipient, thread=thread)
+
+
+def _valid_utf8_fields(fields):
+    try:
+        for field in fields:
+            field.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def scan_discord_csv_lines(lines: Iterable[str], *, author: str, recipient: str,
@@ -237,6 +246,9 @@ def scan_discord_csv_lines(lines: Iterable[str], *, author: str, recipient: str,
         columns = next(reader, [])
     except csv.Error:
         yield ImportRecord(1, error="Malformed CSV header")
+        return
+    if not _valid_utf8_fields(columns):
+        yield ImportRecord(1, error="Invalid UTF-8")
         return
     if not {"ID", "Timestamp", "Contents"}.issubset(columns):
         yield ImportRecord(1, error="Expected Discord export columns ID, Timestamp, Contents")
@@ -254,6 +266,9 @@ def scan_discord_csv_lines(lines: Iterable[str], *, author: str, recipient: str,
             yield ImportRecord(number, error="Malformed CSV quoting or field size")
             return
         if not values:
+            continue
+        if not _valid_utf8_fields(values):
+            yield ImportRecord(number, error="Invalid UTF-8")
             continue
         if len(values) != len(columns):
             yield ImportRecord(number, error="Malformed CSV row")

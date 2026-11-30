@@ -286,6 +286,18 @@ class PreviewTests(unittest.TestCase):
                 self.assertFalse(report["ready"])
                 self.assertFalse(db.exists())
 
+    def test_csv_invalid_utf8_is_a_row_error_and_later_rows_are_inspected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "fixture.csv"
+            path.write_bytes(b'\xef\xbb\xbfID,Timestamp,Contents\r\n'
+                             b'1,2026-09-01 12:00:00,"first line\r\ninvalid \xff"\r\n'
+                             b'2,2026-09-01 13:00:00,valid later record\r\n')
+            plan = plan_import(path, db=Path(folder)/"absent.sqlite", format="discord-csv",
+                               owner="owner@example.invalid", contact="alex@example.invalid", thread="demo")
+            self.assertEqual(plan.report["errors"], [{"record": 2, "reason": "Invalid UTF-8"}])
+            self.assertEqual([item.id for item in plan.messages], ["2"])
+            self.assertFalse(plan.report["ready"])
+
     def test_mbox_invalid_headers_and_unsupported_body_are_reported(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "fixture.mbox"
