@@ -23,10 +23,18 @@
             <select id="import-format" aria-describedby="import-limit" disabled>
               <option value="jsonl">Normalized JSONL</option>
               <option value="mbox">Gmail or standard MBOX</option>
+              <option value="discord-csv">Discord CSV</option>
             </select>
           </label>
           <label>Message export<input id="import-file" type="file" accept=".jsonl,.ndjson" aria-describedby="import-limit" disabled></label>
         </div>
+        <fieldset id="import-discord" hidden>
+          <legend>Discord conversation mapping</legend>
+          <div class="grid import-fields">
+            <label>Contact identifier<input id="import-contact" maxlength="256" autocomplete="off"></label>
+            <label>Channel ID<input id="import-thread" maxlength="256" autocomplete="off"></label>
+          </div>
+        </fieldset>
         <p class="muted" id="import-limit">Choose an export for this owner.</p>
         <div class="import-actions">
           <button type="button" id="import-preview" disabled>Preview import</button>
@@ -34,6 +42,7 @@
         </div>
         <p id="import-status" role="status" aria-live="polite"></p>
         <p id="import-counts" class="muted" hidden></p>
+        <p id="import-mapping" class="muted" hidden></p>
         <ul id="import-skips" class="muted" hidden></ul>
         <ul id="import-errors" hidden></ul>
         <p id="import-omitted" class="muted" hidden></p>

@@ -1,5 +1,13 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const importFormats = {
+  jsonl: { media: "application/x-ndjson", accept: ".jsonl,.ndjson",
+    hint: "Each JSONL line describes one message involving this owner." },
+  mbox: { media: "application/mbox", accept: ".mbox,application/mbox",
+    hint: "Imports plain-text mail involving this owner. Extract the MBOX file from its archive first." },
+  "discord-csv": { media: "text/csv", accept: ".csv,text/csv",
+    hint: "Choose the outbound export for one direct conversation. Use the same contact identifier as its other imports." },
+};
 let review = null;
 let selectedContact = "";
 let busy = false;
@@ -37,11 +45,14 @@ function controls() {
   $("memory-save").disabled = busy || Boolean(memoryItem && memoryItem.status === "revoked") || (!memoryItem && (!review || !review.context_current));
   $("memory-withdraw").disabled = busy || !memoryItem || memoryItem.status === "revoked";
   const file = $("import-file").files[0];
+  const format = $("import-format").value;
+  const mapping = importMapping(format);
   $("import-format").disabled = busy || !importMaxBytes;
   $("import-file").disabled = busy || !importMaxBytes;
-  $("import-preview").disabled = busy || !file || !file.size || file.size > importMaxBytes;
+  $("import-preview").disabled = busy || !file || !file.size || file.size > importMaxBytes ||
+    (mapping && (!mapping.contact || !mapping.thread));
   $("import-apply").disabled = busy || !importPlan || importPlan.file !== file ||
-    importPlan.format !== $("import-format").value;
+    importPlan.format !== format || importPlan.query !== mappingQuery(mapping);
   $("privacy-preview").disabled = busy || !$("contact").value;
   $("privacy-remove").disabled = busy || !privacyPlan || !privacyPlan.can_apply ||
     privacyPlan.contact !== $("contact").value || $("privacy-contact").value !== privacyPlan.contact;
@@ -65,10 +76,17 @@ async function api(path, payload) {
     headers: { "Content-Type": "application/json" },
     body: payload === undefined ? undefined : JSON.stringify(payload) });
 }
-function uploadImport(operation, file, format, digest) {
-  const headers = { "Content-Type": format === "mbox" ? "application/mbox" : "application/x-ndjson" };
+function importMapping(format) {
+  if (format !== "discord-csv") return null;
+  return { contact: $("import-contact").value.trim(), thread: $("import-thread").value.trim() };
+}
+function mappingQuery(mapping) {
+  return mapping ? "?" + new URLSearchParams(mapping).toString() : "";
+}
+function uploadImport(operation, file, format, query, digest) {
+  const headers = { "Content-Type": importFormats[format].media };
   if (digest) headers["X-Import-Preview"] = digest;
-  return request(`/api/import/${operation}`, { method: "POST", headers, body: file });
+  return request(`/api/import/${operation}${query}`, { method: "POST", headers, body: file });
 }
 function addText(parent, tag, text, className) {
   const node = document.createElement(tag);
@@ -452,6 +470,10 @@ function renderImportReport(report) {
   const skips = $("import-skips");
   const reasons = Object.entries(report?.skip_reasons || {});
   counts.hidden = !report;
+  const mapping = $("import-mapping");
+  mapping.hidden = !report?.mapping;
+  mapping.textContent = report?.mapping ?
+    `Outbound messages to ${report.mapping.contact} in channel ${report.mapping.thread}` : "";
   errors.replaceChildren();
   skips.replaceChildren();
   errors.hidden = !report?.errors.length;
@@ -465,12 +487,11 @@ function renderImportReport(report) {
   omitted.textContent = `${report.errors_omitted} additional errors omitted.`;
 }
 function updateImportFormat() {
-  const mbox = $("import-format").value === "mbox";
-  $("import-file").accept = mbox ? ".mbox,application/mbox" : ".jsonl,.ndjson";
-  const limit = `Up to ${importMaxBytes.toLocaleString()} bytes.`;
-  $("import-limit").textContent = mbox ?
-    `${limit} Imports plain-text mail involving this owner. Extract the MBOX file from its archive first.` :
-    `${limit} Each JSONL line describes one message involving this owner.`;
+  const format = $("import-format").value;
+  const settings = importFormats[format];
+  $("import-discord").hidden = format !== "discord-csv";
+  $("import-file").accept = settings.accept;
+  $("import-limit").textContent = `Up to ${importMaxBytes.toLocaleString()} bytes. ${settings.hint}`;
 }
 function resetImportPreview() {
   importPlan = null;
@@ -487,21 +508,24 @@ $("import-format").addEventListener("change", () => {
   resetImportPreview();
 });
 $("import-file").addEventListener("change", resetImportPreview);
+$("import-contact").addEventListener("input", resetImportPreview);
+$("import-thread").addEventListener("input", resetImportPreview);
 $("import-preview").addEventListener("click", () => perform(async () => {
   const file = $("import-file").files[0];
   const format = $("import-format").value;
+  const query = mappingQuery(importMapping(format));
   importPlan = null;
   renderImportReport(null);
   importStatus("Checking the selected file…");
   try {
-    const report = await uploadImport("preview", file, format);
+    const report = await uploadImport("preview", file, format, query);
     renderImportReport(report);
     if (!report.ready) {
       importStatus("Fix the listed errors and preview the corrected file.", true);
     } else if (report.would_insert === 0) {
       importStatus("This file has no new messages for this owner.");
     } else {
-      importPlan = { file, format, digest: report.preview_sha256 };
+      importPlan = { file, format, query, digest: report.preview_sha256 };
       importStatus("Preview ready. Review the counts before importing.");
     }
   } catch (error) {
@@ -516,7 +540,7 @@ $("import-apply").addEventListener("click", () => perform(async () => {
   let result;
   try {
     resetPrivacy();
-    result = await uploadImport("apply", plan.file, plan.format, plan.digest);
+    result = await uploadImport("apply", plan.file, plan.format, plan.query, plan.digest);
   } catch (error) {
     importStatus(`${error.message} Preview the file to check its current state.`, true);
     return;
