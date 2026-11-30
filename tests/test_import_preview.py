@@ -268,6 +268,24 @@ class PreviewTests(unittest.TestCase):
             self.assertEqual((report["valid"], report["invalid"], report["skipped"]), (1, 2, 1))
             self.assertEqual([error["record"] for error in report["errors"]], [3, 4])
 
+    def test_csv_bad_quote_and_duplicate_columns_block_apply(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "fixture.csv"
+            db = Path(folder) / "absent.sqlite"
+            options = dict(db=db, format="discord-csv", owner="owner@example.invalid",
+                           contact="alex@example.invalid", thread="demo")
+            for contents, count, error in [
+                ('ID,Timestamp,Contents,Contents\n', 0, (1, "Duplicate CSV column")),
+                ('ID,Timestamp,Contents\n1,2026-09-01 12:00:00,"line one\nline two"\n'
+                 '2,2026-09-01 13:00:00,"unclosed\ncontinued', 1, (4, "Malformed CSV quoting or field size")),
+            ]:
+                path.write_text(contents)
+                report = plan_import(path, **options).report
+                self.assertEqual(report["would_insert"], count)
+                self.assertEqual(report["errors"], [dict(zip(("record", "reason"), error))])
+                self.assertFalse(report["ready"])
+                self.assertFalse(db.exists())
+
     def test_mbox_invalid_headers_and_unsupported_body_are_reported(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "fixture.mbox"

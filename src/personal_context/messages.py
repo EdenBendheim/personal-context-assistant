@@ -227,28 +227,51 @@ def scan_discord_csv(path: str | Path, *, author: str, recipient: str, thread: s
     Export timestamps without a suffix are interpreted as UTC.
     """
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        if not {"ID", "Timestamp", "Contents"}.issubset(reader.fieldnames or []):
-            yield ImportRecord(1, error="Expected Discord export columns ID, Timestamp, Contents")
+        yield from scan_discord_csv_lines(stream, author=author, recipient=recipient, thread=thread)
+
+
+def scan_discord_csv_lines(lines: Iterable[str], *, author: str, recipient: str,
+                           thread: str) -> Iterator[ImportRecord]:
+    reader = csv.reader(lines, strict=True)
+    try:
+        columns = next(reader, [])
+    except csv.Error:
+        yield ImportRecord(1, error="Malformed CSV header")
+        return
+    if not {"ID", "Timestamp", "Contents"}.issubset(columns):
+        yield ImportRecord(1, error="Expected Discord export columns ID, Timestamp, Contents")
+        return
+    if len(set(columns)) != len(columns):
+        yield ImportRecord(1, error="Duplicate CSV column")
+        return
+    while True:
+        number = reader.line_num + 1
+        try:
+            values = next(reader)
+        except StopIteration:
             return
-        for row in reader:
-            number = reader.line_num
-            if any(row.get(key) is None for key in ("ID", "Timestamp", "Contents")) or None in row:
-                yield ImportRecord(number, error="Malformed CSV row")
-                continue
-            if not row["Contents"].strip():
-                yield ImportRecord(number, skipped="Empty outbound message")
-                continue
-            try:
-                timestamp = row["Timestamp"].strip()
-                if datetime.fromisoformat(timestamp.replace("Z", "+00:00")).tzinfo is None:
-                    timestamp += "+00:00"
-            except ValueError:
-                yield ImportRecord(number, error="Invalid timestamp")
-                continue
-            yield _normalize(number, dict(id=row["ID"], source="discord", thread=thread,
-                                         author=author, recipient=recipient, timestamp=timestamp,
-                                         body=row["Contents"]))
+        except csv.Error:
+            yield ImportRecord(number, error="Malformed CSV quoting or field size")
+            return
+        if not values:
+            continue
+        if len(values) != len(columns):
+            yield ImportRecord(number, error="Malformed CSV row")
+            continue
+        row = dict(zip(columns, values))
+        if not row["Contents"].strip():
+            yield ImportRecord(number, skipped="Empty outbound message")
+            continue
+        try:
+            timestamp = row["Timestamp"].strip()
+            if datetime.fromisoformat(timestamp.replace("Z", "+00:00")).tzinfo is None:
+                timestamp += "+00:00"
+        except ValueError:
+            yield ImportRecord(number, error="Invalid timestamp")
+            continue
+        yield _normalize(number, dict(id=row["ID"], source="discord", thread=thread,
+                                     author=author, recipient=recipient, timestamp=timestamp,
+                                     body=row["Contents"]))
 
 
 def read_discord_csv(path: str | Path, *, author: str, recipient: str, thread: str) -> Iterator[Message]:
