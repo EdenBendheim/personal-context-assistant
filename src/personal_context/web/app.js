@@ -465,6 +465,25 @@ function importStatus(text, error = false) {
   $("import-status").textContent = text;
   $("import-status").dataset.error = String(error);
 }
+function renderImportSample(report, recordLabel) {
+  const disclosure = $("import-sample");
+  const messages = $("import-sample-messages");
+  const sample = report?.candidate_sample || [];
+  messages.replaceChildren();
+  disclosure.open = false;
+  disclosure.hidden = !sample.length;
+  if (!sample.length) return;
+  $("import-sample-label").textContent = `Message excerpts (${sample.length} of ${report.would_insert} new)`;
+  for (const item of sample) {
+    const row = document.createElement("li");
+    const timestamp = item.timestamp.replace("T", " ").replace(/(?:\.000000)?\+00:00$/, " UTC");
+    addText(row, "h3", `${recordLabel} ${item.record} · ${timestamp}`);
+    addText(row, "p", `From ${item.author} to ${item.recipient}`, "muted");
+    addText(row, "p", item.body_excerpt, "snippet");
+    addText(row, "p", `Source ${item.source} · ID ${item.id} · Thread ${item.thread}`, "muted");
+    messages.append(row);
+  }
+}
 function renderImportReport(report) {
   const counts = $("import-counts"), errors = $("import-errors"), omitted = $("import-omitted");
   const skips = $("import-skips");
@@ -479,9 +498,10 @@ function renderImportReport(report) {
   errors.hidden = !report?.errors.length;
   omitted.hidden = !report?.errors_omitted;
   skips.hidden = !reasons.length;
+  const recordLabel = report?.format === "mbox" ? "Mail item" : "Line";
+  renderImportSample(report, recordLabel);
   if (!report) return;
   counts.textContent = `${report.would_insert} new · ${report.duplicates} duplicates · ${report.invalid} invalid · ${report.conflicts} conflicts · ${report.skipped} skipped`;
-  const recordLabel = report.format === "mbox" ? "Mail item" : "Line";
   for (const error of report.errors) addText(errors, "li", `${recordLabel} ${error.record}: ${error.reason}`);
   for (const [reason, count] of reasons) addText(skips, "li", `${reason} (${count})`);
   omitted.textContent = `${report.errors_omitted} additional errors omitted.`;
@@ -526,7 +546,9 @@ $("import-preview").addEventListener("click", () => perform(async () => {
       importStatus("This file has no new messages for this owner.");
     } else {
       importPlan = { file, format, query, digest: report.preview_sha256 };
-      importStatus("Preview ready. Review the counts before importing.");
+      const count = report.would_insert;
+      const total = count === 1 ? "1 new message" : `all ${count} new messages`;
+      importStatus(`Preview ready. Check the excerpts before importing ${total}.`);
     }
   } catch (error) {
     importStatus(error.message, true);
@@ -542,7 +564,7 @@ $("import-apply").addEventListener("click", () => perform(async () => {
     resetPrivacy();
     result = await uploadImport("apply", plan.file, plan.format, plan.query, plan.digest);
   } catch (error) {
-    importStatus(`${error.message} Preview the file to check its current state.`, true);
+    importStatus(error.message, true);
     return;
   }
   $("import-file").value = "";
