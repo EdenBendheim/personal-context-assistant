@@ -62,6 +62,7 @@ class ReviewImportServerTests(unittest.TestCase):
         status, report = self.request("/api/import/preview", payload)
         self.assertEqual(status, 200)
         self.assertEqual(report["would_insert"], 1)
+        self.assertEqual(report["candidate_sample"][0]["id"], "first")
         self.assertEqual(self.request(apply, payload)[0], 400)
         header = {"X-Import-Preview": report["preview_sha256"]}
         self.assertEqual(self.request(apply, message("second"), **header)[0], 409)
@@ -85,6 +86,7 @@ class ReviewImportServerTests(unittest.TestCase):
         status, result = self.request(preview, payload, **headers)
         self.assertEqual((status, result["format"], result["would_insert"]), (200, "mbox", 1))
         self.assertEqual(result["skip_reasons"], {"Message does not involve the review owner": 1})
+        self.assertEqual([row["author"] for row in result["candidate_sample"]], [CONTACT])
         self.assertEqual(self.db.read_bytes(), original)
         digest = {"X-Import-Preview": result["preview_sha256"]}
         self.assertEqual(self.request(apply, payload, **digest)[0], 409)
@@ -136,6 +138,8 @@ class ReviewImportServerTests(unittest.TestCase):
         original = self.db.read_bytes()
         status, report = self.request(preview + query, payload, **csv_headers)
         self.assertEqual((status, report["format"], report["would_insert"]), (200, "discord-csv", 1))
+        self.assertEqual([(row["author"], row["recipient"], row["thread"]) for row in report["candidate_sample"]],
+                         [(OWNER, CONTACT, "channel-1")])
         self.assertEqual(self.db.read_bytes(), original)
         headers = csv_headers | {"X-Import-Preview": report["preview_sha256"]}
         self.assertEqual(self.request("/api/import/apply" + query.replace("channel-1", "channel-2"),

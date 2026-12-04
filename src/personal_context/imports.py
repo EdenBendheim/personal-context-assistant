@@ -19,6 +19,9 @@ from .store import Store
 
 MAX_REPORTED_ERRORS = 100
 MAX_REVIEW_IMPORT_BYTES = 1_048_576
+MAX_REVIEW_SAMPLE_ROWS = 5
+MAX_REVIEW_SAMPLE_METADATA = 120
+MAX_REVIEW_SAMPLE_BODY = 160
 ID_CONFLICT = "Message identifier conflicts with different normalized content"
 
 
@@ -187,14 +190,30 @@ def _review_records(payload, owner, format, mapping):
             yield ImportRecord(record.number, error="Message does not involve the review owner")
 
 
+def _preview_excerpt(value, limit):
+    return value if len(value) <= limit else value[:limit - 1] + "…"
+
+
+def _review_sample(staged):
+    sample = []
+    for record in staged.candidates(MAX_REVIEW_SAMPLE_ROWS):
+        message = record.message
+        item = {name: _preview_excerpt(getattr(message, name), MAX_REVIEW_SAMPLE_METADATA)
+                for name in ("id", "source", "thread", "author", "recipient", "timestamp")}
+        item.update(record=record.number, body_excerpt=_preview_excerpt(message.body, MAX_REVIEW_SAMPLE_BODY))
+        sample.append(item)
+    return sample
+
+
 def preview_review_import(payload: bytes, *, db: str | Path, owner: str, format: str = "jsonl",
                           contact: str | None = None, thread: str | None = None) -> dict:
     """Inspect a bounded upload in the launch owner's scope."""
     scope_owner = nonempty(owner, "Owner").casefold()
     mapping = _review_mapping(format, scope_owner, contact, thread)
     records = _review_records(payload, scope_owner, format, mapping)
-    with _planned(records, db, format, scope_owner=scope_owner, mapping=mapping) as (_, _, report):
-        return report | {"preview": True, "inserted": 0}
+    with _planned(records, db, format, scope_owner=scope_owner, mapping=mapping) as (_, staged, report):
+        sample = _review_sample(staged) if report["ready"] else []
+        return report | {"preview": True, "inserted": 0, "candidate_sample": sample}
 
 
 def apply_import(path: str | Path, *, db: str | Path, expected_preview: str | None = None,

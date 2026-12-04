@@ -43,8 +43,39 @@ class ReviewImportTests(unittest.TestCase):
             {"record": 4, "reason": "Message does not involve the review owner"},
         ])
         self.assertIsNone(report["preview_sha256"])
+        self.assertEqual(report["candidate_sample"], [])
         self.assertFalse(report["ready"])
         self.assertFalse(self.db.exists())
+
+    def test_preview_sample_contains_bounded_new_rows_from_the_same_plan(self):
+        old = message("existing")
+        body = "🧪" * 180 + "\n> quoted text"
+        rows = [old, b"", message("first", author=CONTACT, recipient=OWNER, body=body, thread="x" * 121)]
+        rows += [message(str(i), body=f"Synthetic line {i}") for i in range(2, 8)]
+        payload = b"\n".join(rows)
+        with closing(Store(str(self.db))) as store:
+            previous = preview_review_import(old, db=self.db, owner=OWNER)
+            apply_review_import(old, db=self.db, owner=OWNER, expected_preview=previous["preview_sha256"])
+            preview = preview_review_import(payload, db=self.db, owner=OWNER)
+            self.assertEqual((preview["would_insert"], preview["duplicates"], preview["skipped"]), (7, 1, 1))
+            sample = preview["candidate_sample"]
+            self.assertEqual([item["record"] for item in sample], [3, 4, 5, 6, 7])
+            self.assertEqual(sample[0], {
+                "record": 3, "id": "first", "source": "synthetic", "thread": "x" * 119 + "…",
+                "author": CONTACT, "recipient": OWNER, "timestamp": "2026-11-23T00:00:00.000000+00:00",
+                "body_excerpt": "🧪" * 159 + "…",
+            })
+            digest = preview["preview_sha256"]
+            modified_input = b"\n".join(rows[:-1] + [message("7", body="New wording outside the sample")])
+            self.assertEqual(preview_review_import(modified_input, db=self.db, owner=OWNER)["candidate_sample"],
+                             sample)
+            with self.assertRaises(StaleImportPreview):
+                apply_review_import(modified_input, db=self.db, owner=OWNER, expected_preview=digest)
+            self.assertEqual(store.connection.execute("SELECT COUNT(*) FROM messages").fetchone()[0], 1)
+            applied = apply_review_import(payload, db=self.db, owner=OWNER, expected_preview=digest)
+            self.assertNotIn("candidate_sample", applied)
+            self.assertEqual(applied["inserted"], 7)
+            self.assertEqual(preview_review_import(payload, db=self.db, owner=OWNER)["candidate_sample"], [])
 
     def test_digest_is_bound_to_normalized_owner_and_separate_from_cli(self):
         payload = message("one")

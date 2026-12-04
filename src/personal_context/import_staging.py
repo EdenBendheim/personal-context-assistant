@@ -49,10 +49,14 @@ class StagedRecords:
         if candidate_position is not None:
             self.connection.execute("INSERT INTO candidates VALUES (?)", (candidate_position,))
 
+    def candidates(self, limit=-1):
+        rows = self.connection.execute("""SELECT records.number, records.message FROM candidates
+            JOIN records ON records.position = candidates.position
+            ORDER BY candidates.position LIMIT ?""", (limit,))
+        return (ImportRecord(number, Message(**json.loads(payload))) for number, payload in rows)
+
     def messages(self):
-        rows = self.connection.execute("""SELECT records.message FROM candidates
-            JOIN records ON records.position = candidates.position ORDER BY candidates.position""")
-        return (Message(**json.loads(payload)) for (payload,) in rows)
+        return (record.message for record in self.candidates())
 
     def records(self):
         """Replay the same parsed records in export order."""
