@@ -1,5 +1,25 @@
 # Development log
 
+## December 3, 2026
+
+- Added up to five candidate excerpts to successful browser import previews.
+  Each includes normalized text, participants, time, source, and identifiers.
+  Apply checks the full plan, including messages beyond the sample.
+- In Chrome at 390 pixels, a seven-message upload showed five excerpts and
+  rendered markup as text. A concurrent insert made the old preview stale.
+  After a fresh preview, the other six messages imported and supported
+  a cited draft. Duplicate-only and blocked files showed no excerpts.
+  Editing the Discord channel cleared its sample and disabled apply.
+- Local checks passed for 213 Python tests, three JavaScript tests, the
+  20-case retrieval benchmark, 13 scripted drafting cases, 12 source
+  annotations, and the synthetic memory, draft, and CLI demos.
+- The browser sample shows the start of the file and omits duplicate
+  messages. Uploads remain capped at 1 MiB. Independent human reply
+  ratings are pending.
+- Interview explanation. “The preview comes from the same normalized
+  import plan as the count. Users can check a few messages and their
+  sources, and the writer still rechecks every record before committing.”
+
 ## November 29, 2026
 
 - Added browser import for outbound Discord CSV. The launch owner supplies

@@ -2,6 +2,11 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**December 3 import excerpts.** Inspect the first five new messages before
+applying a browser import. Each excerpt shows the participants, normalized
+time, and source identifiers. The preview count covers the entire import.
+[Try the walkthrough](#try-a-browser-import)
+
 **November 29 Discord imports** — Preview an outbound Discord CSV in the
 browser with an explicit contact and channel. The preview shows the mapping
 and reports malformed CSV records by line. The imported messages can be
@@ -479,14 +484,22 @@ PYTHONPATH=src python3 -m personal_context.review_server \
 
 1. Open the printed local URL. In **Import messages**, choose
    `examples/synthetic.jsonl` and click **Preview import**. The preview shows
-   five new messages.
-2. Click **Import reviewed messages**. The contact picker now lists Alex and Riley.
+   five new messages. Open **Message excerpts (5 of 5 new)** to compare a
+   message's sender, recipient, time, source, ID, and thread with the export.
+2. Click **Import reviewed messages** to add all five. The contact picker
+   now lists Alex and Riley.
 3. Select `alex@example.invalid` and enter `Thursday demo` with a cutoff of
    `2026-09-04T00:00:00Z`. Click **Create review** and inspect the cited
    September messages. Riley's messages and Alex's October message fall outside
    this review's contact or cutoff.
 4. Select the same file again and preview it. The report shows five duplicates
-   and leaves the import button disabled.
+   and leaves the import button disabled. The excerpt list is empty.
+
+For larger imports, the preview shows the first five new messages in
+export order. It shows up to 160 characters of each normalized body.
+Long source fields also end with an ellipsis. The import adds every new
+message in the count when the reviewed plan still matches. If another
+import changes that plan, preview it again before applying.
 
 ### Try a browser MBOX import
 

@@ -12,6 +12,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Bind optional guarded apply to a preview digest checked inside the write transaction.
 - [x] Stage CLI export records and duplicate keys on local disk, inspect every record and stream candidates into one transaction.
 - [x] Preview and apply bounded JSONL, MBOX, and Discord CSV uploads in the local review workspace.
+- [x] Preview a bounded sample of new messages with normalized text and source details.
 - [x] Distinguish conflicting provider IDs from true duplicates and recheck conflicts atomically at apply time.
 - [x] Add conversation-level development/evaluation manifests and a fixed synthetic reply-context retrieval benchmark.
 - [x] Define contact-scoped, source-aware memory with immutable correction/withdrawal history.
@@ -163,3 +164,10 @@ shows the contact and channel, and apply rechecks both. The synthetic example
 imports two messages and cites them in a draft. Browser uploads are still
 capped at 1 MiB. Incoming Discord messages require another source, such as
 normalized JSONL. Independent human reply ratings remain open.
+
+December 3 added the first five new messages to a successful browser
+preview. The count still covers the full import, and guarded apply checks
+the full plan. A browser check confirmed that changing the file or Discord
+mapping clears excerpts. A competing import invalidated the displayed
+preview, and a fresh preview let the remaining records become draft sources.
+Independent human reply ratings remain open.
