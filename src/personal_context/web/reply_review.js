@@ -2,7 +2,7 @@
 const data = JSON.parse(document.getElementById("review-data").textContent);
 const packet = data.packet, ratings = data.rating_template;
 const $ = id => document.getElementById(id);
-let dirty = false, currentIndex = 0, editRevision = 0;
+let dirty = false, currentIndex = 0, editRevision = 0, restoreAttempt = 0;
 function add(parent, tag, text, className) {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -83,17 +83,30 @@ $("prior-exposure").addEventListener("change", event => { ratings.prior_exposure
 $("restore").addEventListener("change", async event => {
   const file = event.target.files[0];
   if (!file) return;
+  event.target.value = "";
+  const attempt = ++restoreAttempt;
   const importRevision = editRevision;
   try {
     if (file.size > 1_000_000) throw new Error("Choose a ratings JSON file smaller than 1 MB.");
-    const imported = ReplyRatingState.restore(packet, ratings, JSON.parse(await file.text()));
+    const contents = await file.text();
+    if (attempt !== restoreAttempt) return;
     if (editRevision !== importRevision) throw new Error("Ratings changed while reading the file. Choose it again to replace current work.");
+    const imported = ReplyRatingState.restore(packet, ratings, JSON.parse(contents));
+    if (dirty && !window.confirm("Replace unsaved ratings with the saved file?")) {
+      $("notice").textContent = "Restore canceled. Your current ratings are still in this tab.";
+      return;
+    }
     Object.assign(ratings, imported);
     $("reviewer-kind").value = ratings.reviewer_kind || "";
     $("prior-exposure").value = ratings.prior_exposure === null ? "" : String(ratings.prior_exposure);
-    show(currentIndex); changed(); $("notice").textContent = "Restored saved ratings. Download again after editing.";
-  } catch (error) { $("notice").textContent = error.message; }
-  finally { event.target.value = ""; }
+    show(currentIndex);
+    editRevision += 1;
+    dirty = false;
+    progress();
+    $("notice").textContent = "Restored saved ratings. Download again after editing.";
+  } catch (error) {
+    if (attempt === restoreAttempt) $("notice").textContent = error.message;
+  }
 });
 $("download").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(ratings, null, 2)+"\n"], {type:"application/json"});
