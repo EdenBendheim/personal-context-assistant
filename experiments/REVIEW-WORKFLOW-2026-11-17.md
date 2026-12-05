@@ -86,6 +86,29 @@ ratings have not been collected. Existing development and evaluation scores
 reproduced exactly through the strengthened scorer. The earlier six evaluation
 cases remain closed to prompt tuning.
 
+### Resume a partial review
+
+Generate a form from the fixed November 16 synthetic study. Keep the seed
+with the coordinator's records so the scoring command uses the same packet.
+
+```sh
+review_dir=$(mktemp -d)
+fixture=examples/reply_quality_evaluation
+study=experiments/reply-prompts-2026-11-16/evaluation-results.json
+PYTHONPATH=src python3 -m personal_context.reply_quality_cli form \
+  "$fixture/manifest.json" "$study" "$fixture/criteria.json" \
+  --seed 20261204 --output "$review_dir/review.html"
+```
+
+1. Open `review.html` in a browser. Choose the reviewer type and prior exposure.
+2. Use **Go to next unrated draft** to jump to a draft with a missing support
+   rating or reason. The case buttons count rated drafts.
+3. Choose **Download ratings** before closing the form. You can save a
+   partial review this way.
+4. Reopen the same form and choose the JSON file under **Resume saved ratings**.
+   If the current tab has unsaved edits, decide whether to replace them.
+   The form rejects a file from another packet before replacing any entries.
+
 ## Verification and limits
 
 All 182 Python tests passed on Python 3.11 and 3.14. All three Node rating-state
@@ -94,12 +117,13 @@ violations, all 13 scripted generation cases passed, and the 12 fixed source
 annotations validated. Synthetic memory/draft/import demos, JavaScript syntax
 and whitespace checks passed.
 
-The browser tool rejected the local-file preview, so visual layout and actual
-browser file download/import remain unverified. Python checks cover HTML data
-isolation, masking, injection attempts and CLI exports. Node checks cover
-rating restoration, mismatched packets and malformed judgments. They do not
-replace browser QA. The form has no automatic persistence, and users must
-download ratings before closing the tab. The model still needs human review.
+The November 17 browser tool rejected the local-file preview. On December 4,
+Chrome loaded the same standalone HTML from loopback. It downloaded a partial
+rating, rejected a different packet, preserved an unsaved note when restore
+was canceled, and restored the saved file with the browser offline. The
+coordinator CLI counted one rated draft and 23 pending and refused to score
+the partial file. The form keeps edits in the tab until download. Human ratings
+remain pending, and the model still needs human review.
 
 For interviews, “I made an experimentally tested prompt usable in the product,
 then built a separate review workflow so another person can judge the drafts

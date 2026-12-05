@@ -2,6 +2,13 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**December 4 offline reply review.** The masked form shows pending drafts
+and lets reviewers download and resume partial ratings. The held-out
+source audit finds all required evidence in 10 of 10 contextual attempts.
+Independent human ratings are still pending.
+[Resume a review](experiments/REVIEW-WORKFLOW-2026-11-17.md#resume-a-partial-review) ·
+[Replay source coverage](examples/reply_quality_evaluation/README.md#replay-required-source-coverage)
+
 **December 3 import excerpts.** Inspect the first five new messages before
 applying a browser import. Each excerpt shows the participants, normalized
 time, and source identifiers. The preview count covers the entire import.

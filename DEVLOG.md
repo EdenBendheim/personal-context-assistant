@@ -1,5 +1,23 @@
 # Development log
 
+## December 4, 2026
+
+- The masked reply form shows per-case progress, missing reviewer fields,
+  and a jump to the next unrated draft. A recent file selection takes
+  precedence during restore. The form asks before replacing unsaved ratings.
+- Chrome downloaded and restored one synthetic judgment from the 24-draft
+  study at a 390-pixel layout. Canceling kept the current note, and a
+  different packet was rejected. Restore worked with the browser offline.
+  The coordinator counted 23 pending drafts and refused partial scoring.
+- Added required-source annotations for the six held-out cases. Both
+  retrieval configurations cover all ten fact-bearing contextual attempts.
+  Window 1 reproduces the packet and source evidence for all 36 archived
+  attempts. The archived quality scores replay exactly.
+- Independent human ratings and real-conversation evaluation remain open.
+  Interview explanation. “I separated a missing source from a weak reply by
+  replaying the exact evidence packets, then made the blinded ratings
+  resumable for another reviewer.”
+
 ## December 3, 2026
 
 - Added up to five candidate excerpts to successful browser import previews.

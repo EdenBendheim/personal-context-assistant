@@ -56,6 +56,8 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Rate archived development replies and freeze the first six new evaluation cases.
 - [x] Run and rate a fixed prompt comparison on the six held-out synthetic cases.
 - [x] Expose the measured prompt through explicit product settings and export resumable masked review forms.
+- [x] Verify partial rating download, guarded restore, and scoring refusal in the masked form.
+- [x] Audit required-source coverage for the archived held-out reply-quality fixture.
 - [ ] Collect independent human ratings and inspect disagreements before further prompt changes.
 - [ ] Approximately 50 held-out reply situations, subject to suitable data availability.
 - [ ] Blind style/preference comparison with generic drafting, factual support, edits, latency/cost.
@@ -171,3 +173,10 @@ the full plan. A browser check confirmed that changing the file or Discord
 mapping clears excerpts. A competing import invalidated the displayed
 preview, and a fresh preview let the remaining records become draft sources.
 Independent human reply ratings remain open.
+
+
+December 4 verified browser navigation and partial rating round trips on the
+archived 24 wordings. The existing ratings and scores replay unchanged.
+Both lexical and window-1 retrieval cover the required messages on all ten
+contextual fact-bearing attempts, so this audit gives no reason to change the
+retrieval defaults. Independent human review remains the next quality step.

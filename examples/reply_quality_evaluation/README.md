@@ -22,6 +22,27 @@ using the same support and task rubric. Context and personalized modes may
 skip a response when evidence is unavailable. Preserve those skips in the
 denominator.
 
-A scripted provider verified fixture loading, scoring boundaries and the
-18-attempt study path. Real model inference and independent ratings on these
-cases are pending. [Review rubric and CLI](../reply_intent_development/REVIEW.md)
+The November 16 local model run compared two prompts on these cases.
+It produced 24 distinct wordings for a masked assistant review.
+Independent human ratings are pending.
+[Results and limits](../../experiments/REPLY-PROMPTS-2026-11-16.md)
+
+## Replay required-source coverage
+
+The source annotations identify the eligible message that supports each
+requested factual detail. The donation task asks for a location and requires
+no source. These retrospective labels audit retrieval on the archived cases.
+Keep these cases out of tuning.
+
+```sh
+PYTHONPATH=src python3 -m personal_context.evidence_coverage \
+  examples/reply_quality_evaluation/manifest.json \
+  examples/reply_quality_evaluation/coverage.json --split evaluation --neighbor-window 1
+```
+
+Both lexical retrieval and the archived window-1 configuration retrieve
+every required source in all 10 context or personalized attempts with a
+factual detail. Window 1 also reproduces the evidence IDs and packet hashes
+in all 36 archived model attempts. This check measures the evidence
+available to drafting. Factual support and task completion still need
+separate ratings.

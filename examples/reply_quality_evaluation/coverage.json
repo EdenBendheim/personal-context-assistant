@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "study_sha256": "4ea54fc149b915ccce4c46fbf138bab73083deb06262a3703bbfbf99b12512e9",
+  "required_sources": {
+    "rehearsal": [{ "source": "synthetic", "id": "rehearsal-3" }],
+    "printing": [{ "source": "synthetic", "id": "printing-1" }],
+    "shipment": [{ "source": "synthetic", "id": "shipment-1" }],
+    "plant": [{ "source": "synthetic", "id": "plant-1" }],
+    "photos": [{ "source": "synthetic", "id": "photos-1" }],
+    "donation": []
+  }
+}

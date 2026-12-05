@@ -29,6 +29,8 @@ jobs:
         run: python -m personal_context.generation_evaluation examples/drafting/manifest.json
       - name: Validate fixed followup study and source labels without evaluation
         run: python -m personal_context.evidence_coverage examples/reply_followups/manifest.json examples/reply_followups/coverage.json --validate-only
+      - name: Check required sources for held-out synthetic reply cases
+        run: python -m personal_context.evidence_coverage examples/reply_quality_evaluation/manifest.json examples/reply_quality_evaluation/coverage.json --split evaluation --neighbor-window 1
       - name: Synthetic memory correction and withdrawal
         run: python -m personal_context.memory_demo
       - name: Synthetic draft modes and insufficient history
