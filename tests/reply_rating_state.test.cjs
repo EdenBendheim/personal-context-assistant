@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {restore} = require('../src/personal_context/web/reply_rating_state.js');
+const {restore, progress, nextPending} = require('../src/personal_context/web/reply_rating_state.js');
 const packet = {cases:[{criteria:{thanks:'Thank them', question:'Ask a question'}, candidates:[{id:'reply-001'}]}]};
 const template = {version:1, packet_sha256:'a'.repeat(64), reviewer_kind:null, prior_exposure:null,
   ratings:{'reply-001':{support:null,completed:[],note:''}}};
@@ -32,4 +32,33 @@ test('malformed judgments, duplicate or foreign actions and oversized notes are 
     const input=completed(); input.ratings['reply-001']=value;
     assert.throws(()=>restore(packet,template,input));
   }
+});
+
+test('progress counts only judgments with a support rating and reason', () => {
+  const packet = {cases:[
+    {candidates:[{id:'a'},{id:'b'}]},
+    {candidates:[]},
+    {candidates:[{id:'c'}]},
+  ]};
+  const ratings = {reviewer_kind:'human', prior_exposure:null, ratings:{
+    a:{support:'unsupported', note:'The proposed date is missing.', completed:[]},
+    b:{support:null, note:'Notes without a support rating.', completed:[]},
+    c:{support:'uncertain', note:'  ', completed:[]},
+  }};
+  assert.deepEqual(progress(packet, ratings), {
+    total:3,
+    pending:[{caseIndex:0,candidateId:'b'},{caseIndex:2,candidateId:'c'}],
+    caseCounts:[{total:2,pending:1},{total:0,pending:0},{total:1,pending:1}],
+    missingReviewerFields:['prior_exposure'],
+  });
+  ratings.prior_exposure = false;
+  assert.deepEqual(progress(packet, ratings).missingReviewerFields, []);
+});
+
+test('next pending draft skips empty and complete cases and wraps', () => {
+  const pending = [{caseIndex:0,candidateId:'b'},{caseIndex:2,candidateId:'c'}];
+  assert.equal(nextPending(pending, 0), pending[0]);
+  assert.equal(nextPending(pending, 1), pending[1]);
+  assert.equal(nextPending(pending, 3), pending[0]);
+  assert.equal(nextPending([], 0), undefined);
 });

@@ -16,8 +16,12 @@
 <label>Have you seen the model labels or these outputs before?<select id="prior-exposure"><option value="">Choose…</option><option value="false">No</option><option value="true">Yes</option></select></label></div>
 <p>Work stays in this tab. Download your ratings before closing it. Model labels are withheld from this form.</p>
 <p id="progress" role="status" aria-live="polite"></p>
+<p id="reviewer-progress" role="status"></p>
 <label>Resume saved ratings<input type="file" id="restore" accept=".json,application/json"></label>
+<div class="review-actions">
 <button id="download" type="button">Download ratings</button>
+<button id="next-unrated" type="button" disabled>Go to next unrated draft</button>
+</div>
 <p id="notice" role="status" aria-live="polite"></p></section>
 <nav aria-label="Review cases" id="cases"></nav>
 <section id="workspace" aria-label="Current review case"></section>

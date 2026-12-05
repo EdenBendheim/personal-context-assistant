@@ -15,3 +15,7 @@ nav button[aria-current="true"] {background:#16344d;color:white;border-color:#16
 fieldset {border:0;padding:0;margin:1rem 0} legend {font-weight:600} .check {display:flex;align-items:baseline;gap:.5rem} .check input {flex:none}
 textarea {min-height:6rem} #notice {overflow-wrap:anywhere} .empty {padding:1rem;background:white}
 @media(max-width:750px) {header,main {padding:1rem}.fields,.columns {grid-template-columns:1fr}h1 {font-size:1.65rem}}
+.review-actions {display:flex;flex-wrap:wrap;gap:.5rem}
+#reviewer-progress:empty {display:none}
+#next-unrated {background:white;color:#086b73}
+#next-unrated:disabled {cursor:default;opacity:.5}

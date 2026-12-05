@@ -29,6 +29,26 @@ const ReplyRatingState = (() => {
     }
     return restored;
   }
-  return {restore};
+  function progress(packet, ratings) {
+    const pending = [];
+    let total = 0;
+    const caseCounts = packet.cases.map((item, caseIndex) => {
+      const count = pending.length;
+      for (const candidate of item.candidates) {
+        const rating = ratings.ratings[candidate.id];
+        if (rating.support === null || !rating.note.trim()) {
+          pending.push({caseIndex, candidateId: candidate.id});
+        }
+      }
+      total += item.candidates.length;
+      return {total: item.candidates.length, pending: pending.length - count};
+    });
+    const missingReviewerFields = ["reviewer_kind", "prior_exposure"].filter(field => ratings[field] === null);
+    return {total, pending, caseCounts, missingReviewerFields};
+  }
+  function nextPending(pending, currentCaseIndex) {
+    return pending.find(item => item.caseIndex >= currentCaseIndex) || pending[0];
+  }
+  return {restore, progress, nextPending};
 })();
 if (typeof module === "object") module.exports = ReplyRatingState;

@@ -10,10 +10,21 @@ function add(parent, tag, text, className) {
   parent.append(el);
   return el;
 }
-function complete(rating) { return ["supported", "unsupported", "uncertain"].includes(rating.support) && rating.note.trim().length > 0; }
 function progress() {
-  const entries = Object.values(ratings.ratings), count = entries.filter(complete).length;
-  $("progress").textContent = `${count} of ${entries.length} drafts rated. ${entries.length-count} pending.`;
+  const state = ReplyRatingState.progress(packet, ratings);
+  const pending = state.pending.length;
+  $("progress").textContent = `${state.total - pending} of ${state.total} drafts rated. ${pending} pending.`;
+  const names = {reviewer_kind: "reviewer type", prior_exposure: "prior exposure"};
+  const fields = state.missingReviewerFields.map(field => names[field]);
+  $("reviewer-progress").textContent = fields.length ? `Still needed: ${fields.join(" and ")}.` :
+    pending ? "" : "Ready for scoring.";
+  $("next-unrated").disabled = !pending;
+  Array.from($("cases").children).forEach((button, index) => {
+    const count = state.caseCounts[index];
+    const status = count.total ? `${count.total - count.pending}/${count.total} rated` : "no drafts";
+    button.textContent = `${packet.cases[index].case_id} (${status})`;
+  });
+  return state;
 }
 function changed() { editRevision += 1; dirty = true; progress(); $("notice").textContent = "Changes are in this tab. Download to save them."; }
 function show(index) {
@@ -61,6 +72,12 @@ packet.cases.forEach((item, index) => {
   const button = add($("cases"), "button", item.case_id); button.type = "button";
   button.addEventListener("click", () => show(index));
 });
+$("next-unrated").addEventListener("click", () => {
+  const next = ReplyRatingState.nextPending(ReplyRatingState.progress(packet, ratings).pending, currentIndex);
+  if (!next) return;
+  if (next.caseIndex !== currentIndex) show(next.caseIndex);
+  $(`${next.candidateId}-support`).focus();
+});
 $("reviewer-kind").addEventListener("change", event => { ratings.reviewer_kind = event.target.value || null; changed(); });
 $("prior-exposure").addEventListener("change", event => { ratings.prior_exposure = event.target.value === "" ? null : event.target.value === "true"; changed(); });
 $("restore").addEventListener("change", async event => {
@@ -83,7 +100,7 @@ $("download").addEventListener("click", () => {
   const url = URL.createObjectURL(blob), anchor = document.createElement("a");
   anchor.href = url; anchor.download = `reply-ratings-${ratings.packet_sha256.slice(0,12)}.json`;
   anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); dirty = false;
-  const pending = Object.values(ratings.ratings).filter(rating => !complete(rating)).length;
+  const pending = progress().pending.length;
   $("notice").textContent = `Downloaded ratings with ${pending} drafts pending. Scoring requires all ratings and reviewer details.`;
 });
 window.addEventListener("beforeunload", event => { if (dirty) { event.preventDefault(); event.returnValue = ""; } });
