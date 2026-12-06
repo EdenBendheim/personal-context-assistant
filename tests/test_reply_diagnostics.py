@@ -130,3 +130,33 @@ class ReplyDiagnosticsTests(unittest.TestCase):
         altered = dict(self.ratings, unexpected_coordinator_field=True)
         with self.assertRaisesRegex(ValueError, 'ratings file fields'):
             diagnose_reviews(self.packet, self.key, altered)
+
+    def test_archived_scores_and_paired_outcomes_replay(self):
+        fixture = fixtures.ROOT / 'examples/reply_quality_evaluation'
+        archive = fixtures.ROOT / 'experiments/reply-prompts-2026-11-16'
+
+        def read(path):
+            return json.loads(path.read_text())
+
+        with TemporaryDirectory() as directory:
+            base = [str(fixture / 'manifest.json'), str(archive / 'evaluation-results.json'),
+                    str(fixture / 'criteria.json'), '--seed', '29',
+                    '--ratings', str(archive / 'evaluation-ratings.json')]
+            reports = {}
+            for action, options in (
+                ('score', []), ('diagnose', []),
+                ('contrast', ['--baseline', 'grounded-draft-v4', '--comparison', 'grounded-draft-v5']),
+            ):
+                output = Path(directory) / f'{action}.json'
+                with redirect_stdout(io.StringIO()):
+                    main([action, *base, '--output', str(output), *options])
+                reports[action] = read(output)
+        self.assertEqual(read(archive / 'evaluation-scores.json'), reports['score'])
+        self.assertEqual(dict(pairs=18, gained=5, lost=1, both_passed=2, neither_passed=10),
+                         reports['contrast']['total'])
+        for condition in ('grounded-draft-v4', 'grounded-draft-v5'):
+            counts = reports['diagnose']['conditions'][condition]
+            donation = counts['criteria_by_case']['donation']['ask']
+            self.assertEqual(3, donation['attempts'])
+            self.assertEqual(int(condition.endswith('v5')), donation['rated'])
+            self.assertEqual(18, sum(mode['attempts'] for mode in counts['by_mode'].values()))

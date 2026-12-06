@@ -58,6 +58,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Expose the measured prompt through explicit product settings and export resumable masked review forms.
 - [x] Verify partial rating download, guarded restore, and scoring refusal in the masked form.
 - [x] Audit required-source coverage for the archived held-out reply-quality fixture.
+- [x] Explain archived outcomes by task criterion and by matched case and mode.
 - [ ] Collect independent human ratings and inspect disagreements before further prompt changes.
 - [ ] Approximately 50 held-out reply situations, subject to suitable data availability.
 - [ ] Blind style/preference comparison with generic drafting, factual support, edits, latency/cost.
@@ -180,3 +181,9 @@ archived 24 wordings. The existing ratings and scores replay unchanged.
 Both lexical and window-1 retrieval cover the required messages on all ten
 contextual fact-bearing attempts, so this audit gives no reason to change the
 retrieval defaults. Independent human review remains the next quality step.
+
+
+December 5 added coordinator reports for criterion counts and paired gains or
+losses. The reports use complete ratings and keep every planned attempt in the
+count. The November 16 experiment and its original scores replay unchanged.
+The paired report can locate misses after another reviewer rates the packet.

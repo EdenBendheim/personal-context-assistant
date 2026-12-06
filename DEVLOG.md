@@ -1,5 +1,21 @@
 # Development log
 
+## December 5, 2026
+
+- Added `diagnose` for action and mode counts and `contrast` for matched
+  case and mode outcomes. The original score and reviewer packet formats
+  still replay.
+- The archived assistant ratings yield five gains, one loss, two pairs
+  passing on both prompts, and ten passing on neither. Each prompt has
+  18 attempts. No model requests or new ratings were needed.
+- The coordinator rejects ambiguous JSON in either ratings input. The
+  regression reproduced silent overwrite on duplicate candidate IDs and
+  passed after the parser fix. The archived replay and synthetic suite passed.
+- Independent human ratings and real-conversation quality remain open.
+  Interview explanation. “The overall score tells me whether a prompt did
+  better. The matched report tells me where it gained and what it broke,
+  while keeping every original attempt in the denominator.”
+
 ## December 4, 2026
 
 - The masked reply form shows per-case progress, missing reviewer fields,

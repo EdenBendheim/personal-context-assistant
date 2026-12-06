@@ -2,6 +2,11 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**December 5 reply diagnostics.** The coordinator can replay ratings to see
+missed actions, mode-level outcomes, and gains or losses on matched cases.
+The November 16 archive reproduces five gains and one loss across 18 pairs.
+[Replay the diagnostics](experiments/REPLY-PROMPTS-2026-11-16.md#replay-action-counts-and-paired-outcomes)
+
 **December 4 offline reply review.** The masked form shows pending drafts
 and lets reviewers download and resume partial ratings. The held-out
 source audit finds all required evidence in 10 of 10 contextual attempts.

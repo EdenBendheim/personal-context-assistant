@@ -65,3 +65,43 @@ scripted drafting cases and other smoke checks.
 For interviews, “I compared two prompts on identical evidence and scored
 both factual support and task completion. The revised prompt passed both
 checks in seven of 18 held-out attempts, versus three for the baseline.”
+
+
+## Replay action counts and paired outcomes
+
+Use the saved assistant ratings to inspect the archived attempts. Run
+these commands from the repository root.
+
+```sh
+report_dir=$(mktemp -d)
+fixture=examples/reply_quality_evaluation
+archive=experiments/reply-prompts-2026-11-16
+export PYTHONPATH=src
+python3 -m personal_context.reply_quality_cli diagnose \
+  "$fixture/manifest.json" "$archive/evaluation-results.json" \
+  "$fixture/criteria.json" --seed 29 \
+  --ratings "$archive/evaluation-ratings.json" --output "$report_dir/diagnose.json"
+python3 -m personal_context.reply_quality_cli contrast \
+  "$fixture/manifest.json" "$archive/evaluation-results.json" \
+  "$fixture/criteria.json" --seed 29 \
+  --ratings "$archive/evaluation-ratings.json" \
+  --baseline grounded-draft-v4 --comparison grounded-draft-v5 \
+  --output "$report_dir/contrast.json"
+```
+
+`diagnose` reports outcomes per mode and per task criterion. Each criterion
+has an attempt count, a rated count, and a completion count. For printing,
+v4 restated the required PDF format in two of three attempts and asked who
+approves the proof in two. V5 restated the format in one and asked for the
+approver in three. All six printing attempts reached review.
+
+`contrast` matches the two conditions on case and draft mode. A pair
+counts as a gain when the comparison first meets both the support and
+completion checks. It counts as a loss when the baseline meets both and
+the comparison falls short. The replay yields five gains, one loss, two
+pairs passing on both, and ten passing on neither. Each side retains its
+original draft status, including skips and rejections.
+
+The reports refer to the same 24 distinct wordings and 36 attempts as
+the original study. Repeated wording can carry one rating into multiple
+attempts. The counts describe these archived assistant judgments.
