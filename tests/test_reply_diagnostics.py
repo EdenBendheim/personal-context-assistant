@@ -1,11 +1,11 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from personal_context.reply_diagnostics import diagnose_reviews
+from personal_context.reply_diagnostics import contrast_reviews, diagnose_reviews
 from personal_context.reply_quality import summarize_reviews
 from personal_context.reply_quality_cli import main
 from personal_context.reply_review_form import rating_template
@@ -54,3 +54,48 @@ class ReplyDiagnosticsTests(unittest.TestCase):
                       str(fixtures.FIXTURE / 'criteria.json'), '--seed', '17',
                       '--ratings', str(ratings), '--output', str(output)])
             self.assertEqual(diagnose_reviews(self.packet, self.key, self.ratings), json.loads(output.read_text()))
+
+    def test_contrast_pairs_case_modes_and_retains_no_draft_attempts(self):
+        left, right = 'schema', 'prompt_only'
+        result = contrast_reviews(self.packet, self.key, self.ratings, baseline=left, comparison=right)
+        reverse = contrast_reviews(self.packet, self.key, self.ratings, baseline=right, comparison=left)
+        score = summarize_reviews(self.packet, self.key, self.ratings)['conditions']
+        self.assertEqual(9, result['total']['pairs'])
+        self.assertEqual(score[right]['supported_and_complete'],
+                         result['total']['gained'] + result['total']['both_passed'])
+        self.assertEqual(score[left]['supported_and_complete'],
+                         result['total']['lost'] + result['total']['both_passed'])
+        self.assertEqual(result['total']['gained'], reverse['total']['lost'])
+        self.assertEqual(result['total']['lost'], reverse['total']['gained'])
+        for mode in result['by_mode'].values():
+            self.assertEqual(3, mode['pairs'])
+        for row in result['pairs']:
+            self.assertIn('transition', row)
+            for column, condition in (('baseline', left), ('comparison', right)):
+                attempt = next(r for r in self.key['attempts'] if r['condition'] == condition
+                               and (r['case_id'], r['mode']) == (row['case_id'], row['mode']))
+                self.assertEqual(attempt['status'], row[column]['status'])
+                self.assertEqual(attempt['candidate_id'], row[column]['candidate_id'])
+                if attempt['status'] != 'needs_review':
+                    self.assertIsNone(row[column]['support'])
+                    self.assertIsNone(row[column]['task_complete'])
+                    self.assertFalse(row[column]['passed'])
+
+    def test_contrast_cli_requires_two_distinct_known_conditions(self):
+        with TemporaryDirectory() as directory:
+            ratings = Path(directory) / 'ratings.json'
+            output = Path(directory) / 'contrast.json'
+            ratings.write_text(json.dumps(self.ratings))
+            args = ['contrast', str(fixtures.FIXTURE / 'manifest.json'),
+                    str(fixtures.ROOT / 'experiments/reply-union-2026-11-13/results.json'),
+                    str(fixtures.FIXTURE / 'criteria.json'), '--seed', '17',
+                    '--ratings', str(ratings), '--output', str(output), '--baseline', 'schema']
+            for comparison in ([], ['--comparison', 'schema'], ['--comparison', 'missing']):
+                with self.subTest(comparison=comparison), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    main([*args, *comparison])
+                self.assertFalse(output.exists())
+            with redirect_stdout(io.StringIO()):
+                main([*args, '--comparison', 'prompt_only'])
+            result = json.loads(output.read_text())
+            self.assertEqual(('schema', 'prompt_only', 9),
+                             (result['baseline'], result['comparison'], result['total']['pairs']))

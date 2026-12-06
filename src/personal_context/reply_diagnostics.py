@@ -44,3 +44,39 @@ def diagnose_reviews(packet, key, ratings):
         conditions[condition] = dict(by_mode={mode: dict(counts) for mode, counts in by_mode.items()},
                                      criteria_by_case=by_case)
     return dict(_report_metadata(score), conditions=conditions)
+
+
+def contrast_reviews(packet, key, ratings, *, baseline, comparison):
+    """Pair two conditions by case and mode and retain every attempt."""
+    score = summarize_reviews(packet, key, ratings)
+    if baseline == comparison or any(name not in score['conditions'] for name in (baseline, comparison)):
+        raise ValueError('Choose two distinct conditions from the study')
+
+    attempts = {
+        condition: {(row['case_id'], row['mode']): row for row in score['attempts']
+                    if row['condition'] == condition}
+        for condition in (baseline, comparison)
+    }
+    outcomes = {
+        (False, False): 'neither_passed', (False, True): 'gained',
+        (True, False): 'lost', (True, True): 'both_passed',
+    }
+    by_mode = {mode: Counter(pairs=0, **dict.fromkeys(outcomes.values(), 0)) for mode in MODES}
+    paired = []
+    for (case_id, mode), left in attempts[baseline].items():
+        right = attempts[comparison][case_id, mode]
+        sides = [
+            dict(status=row['status'], candidate_id=row['candidate_id'],
+                 support=row.get('support'), task_complete=row.get('complete'),
+                 passed=row.get('support') == 'supported' and row['complete'])
+            for row in (left, right)
+        ]
+        transition = outcomes[sides[0]['passed'], sides[1]['passed']]
+        by_mode[mode]['pairs'] += 1
+        by_mode[mode][transition] += 1
+        paired.append(dict(case_id=case_id, mode=mode, baseline=sides[0],
+                           comparison=sides[1], transition=transition))
+    total = {name: sum(count[name] for count in by_mode.values())
+             for name in ('pairs', *outcomes.values())}
+    return dict(_report_metadata(score), baseline=baseline, comparison=comparison,
+                total=total, by_mode={mode: dict(counts) for mode, counts in by_mode.items()}, pairs=paired)
