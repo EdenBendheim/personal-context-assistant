@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 from typing import Iterable, Iterator
 
+from .strict_json import DuplicateJSONField, unique_object
+
 
 def utc_timestamp(value: str) -> str:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -83,19 +85,6 @@ def _normalize(number: int, raw: dict) -> ImportRecord:
         return ImportRecord(number, error="Invalid fields, empty body, or timestamp")
 
 
-class _DuplicateJSONField(ValueError):
-    pass
-
-
-def _unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise _DuplicateJSONField
-        result[key] = value
-    return result
-
-
 def scan_jsonl(path: str | Path) -> Iterator[ImportRecord]:
     # Preserve physical line numbering (including CRLF/CR inputs) and isolate
     # decode failures to a single line instead of losing a whole read buffer.
@@ -114,8 +103,8 @@ def scan_jsonl_lines(lines: Iterable[str]) -> Iterator[ImportRecord]:
             yield ImportRecord(number, skipped="Blank line")
             continue
         try:
-            raw = json.loads(line, object_pairs_hook=_unique_object)
-        except _DuplicateJSONField:
+            raw = json.loads(line, object_pairs_hook=unique_object)
+        except DuplicateJSONField:
             yield ImportRecord(number, error="Duplicate JSON field")
             continue
         except (ValueError, RecursionError):

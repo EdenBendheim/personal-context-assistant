@@ -139,6 +139,12 @@ def validate_review_key(packet, key):
 
 
 def _read_reviews(packet, key, ratings, *, partial):
+    required_fields = {'version', 'packet_sha256', 'ratings'}
+    reviewer_fields = {'reviewer_kind', 'prior_exposure'}
+    if not partial:
+        required_fields |= reviewer_fields
+    if not isinstance(ratings, dict) or not required_fields <= ratings.keys() <= required_fields | reviewer_fields:
+        raise ValueError('Invalid ratings file fields')
     fingerprint = digest(packet)
     if (key['packet_sha256'] != fingerprint or ratings.get('packet_sha256') != fingerprint
             or type(ratings.get('version')) is not int or ratings['version'] != 1):

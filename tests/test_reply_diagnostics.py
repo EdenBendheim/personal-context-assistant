@@ -99,3 +99,34 @@ class ReplyDiagnosticsTests(unittest.TestCase):
             result = json.loads(output.read_text())
             self.assertEqual(('schema', 'prompt_only', 9),
                              (result['baseline'], result['comparison'], result['total']['pairs']))
+
+    def test_duplicate_candidate_id_cannot_replace_a_previous_rating(self):
+        with TemporaryDirectory() as directory:
+            normal = Path(directory) / 'ratings.json'
+            ambiguous = Path(directory) / 'ambiguous.json'
+            normal.write_text(json.dumps(self.ratings))
+            document = json.dumps(self.ratings)
+            candidate_id = next(iter(self.ratings['ratings']))
+            field = json.dumps(candidate_id) + ': '
+            contradictory = dict(self.ratings['ratings'][candidate_id], support='unsupported')
+            ambiguous.write_text(document.replace(field, field + json.dumps(contradictory) + ', ' + field, 1))
+            base = [str(fixtures.FIXTURE / 'manifest.json'),
+                    str(fixtures.ROOT / 'experiments/reply-union-2026-11-13/results.json'),
+                    str(fixtures.FIXTURE / 'criteria.json'), '--seed', '17']
+            for action, options in (
+                ('diagnose', ['--ratings', str(ambiguous)]),
+                ('compare', ['--ratings', str(normal), '--second-ratings', str(ambiguous)]),
+            ):
+                output = Path(directory) / f'{action}.json'
+                stderr = io.StringIO()
+                with self.subTest(action=action):
+                    with redirect_stdout(io.StringIO()), redirect_stderr(stderr), self.assertRaises(SystemExit) as error:
+                        main([action, *base, *options, '--output', str(output)])
+                    self.assertEqual(2, error.exception.code)
+                    self.assertIn('duplicate field', stderr.getvalue())
+                    self.assertFalse(output.exists())
+
+    def test_coordinator_rejects_unknown_rating_fields(self):
+        altered = dict(self.ratings, unexpected_coordinator_field=True)
+        with self.assertRaisesRegex(ValueError, 'ratings file fields'):
+            diagnose_reviews(self.packet, self.key, altered)

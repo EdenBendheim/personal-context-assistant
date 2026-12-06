@@ -8,6 +8,14 @@ from .live_generation import load_study
 from .reply_diagnostics import contrast_reviews, diagnose_reviews
 from .reply_quality import compare_reviews, prepare_reviews, review_progress, summarize_reviews
 from .reply_review_form import rating_template, render_review_form
+from .strict_json import DuplicateJSONField, unique_object
+
+
+def _load_ratings(path):
+    try:
+        return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
+    except DuplicateJSONField:
+        raise ValueError('Ratings JSON has a duplicate field') from None
 
 
 def main(argv=None):
@@ -40,9 +48,9 @@ def main(argv=None):
         elif args.action == 'form':
             result = None
         else:
-            ratings = json.loads(args.ratings.read_text())
+            ratings = _load_ratings(args.ratings)
             if args.action == 'compare':
-                result = compare_reviews(packet, key, ratings, json.loads(args.second_ratings.read_text()))
+                result = compare_reviews(packet, key, ratings, _load_ratings(args.second_ratings))
             elif args.action == 'contrast':
                 result = contrast_reviews(packet, key, ratings, baseline=args.baseline, comparison=args.comparison)
             else:
