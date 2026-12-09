@@ -256,20 +256,45 @@ def compare_reviews(packet, key, left, right, *, right_packet=None, right_key=No
         _read_reviews(right_packet, right_key, right, partial=False)
         right_ids = _align_review_candidates(packet, key, right_packet, right_key)
     confusion = {label: dict.fromkeys(SUPPORT_RATINGS, 0) for label in SUPPORT_RATINGS}
-    support_same = checklist_same = actions_same = action_total = 0
+    outcomes = {
+        (False, False): 'neither_completed', (False, True): 'right_only',
+        (True, False): 'left_only', (True, True): 'both_completed',
+    }
+    by_case = {
+        case['case_id']: dict(candidates=len(case['candidates']), support_disagreements=0,
+            checklist_disagreements=0, outcome_disagreements=0,
+            criteria={action: dict(description=description, **dict.fromkeys(outcomes.values(), 0))
+                      for action, description in case['criteria'].items()})
+        for case in packet['cases']
+    }
+    support_same = checklist_same = outcome_same = actions_same = action_total = 0
     differences = []
     for candidate_id, case in candidates.items():
         right_id = candidate_id if right_ids is None else right_ids[candidate_id]
         a, b = left['ratings'][candidate_id], right['ratings'][right_id]
         a_actions, b_actions = set(a['completed']), set(b['completed'])
-        support_same += a['support'] == b['support']
-        checklist_same += a_actions == b_actions
+        same_support = a['support'] == b['support']
+        same_checklist = a_actions == b_actions
+        criteria = case['criteria']
+        left_passed = a['support'] == 'supported' and len(a_actions) == len(criteria)
+        right_passed = b['support'] == 'supported' and len(b_actions) == len(criteria)
+        same_outcome = left_passed == right_passed
+        support_same += same_support
+        checklist_same += same_checklist
+        outcome_same += same_outcome
         confusion[a['support']][b['support']] += 1
-        for action in case['criteria']:
+        case_tally = by_case[case['case_id']]
+        case_tally['support_disagreements'] += not same_support
+        case_tally['checklist_disagreements'] += not same_checklist
+        case_tally['outcome_disagreements'] += not same_outcome
+        for action, counts in case_tally['criteria'].items():
+            observed = action in a_actions, action in b_actions
+            counts[outcomes[observed]] += 1
             action_total += 1
-            actions_same += (action in a_actions) == (action in b_actions)
-        if a['support'] != b['support'] or a_actions != b_actions:
+            actions_same += observed[0] == observed[1]
+        if not same_support or not same_checklist:
             difference = dict(candidate_id=candidate_id, case_id=case['case_id'],
+                supported_and_complete=dict(left=left_passed, right=right_passed),
                 left=dict(support=a['support'], completed=sorted(a_actions), note=a['note']),
                 right=dict(support=b['support'], completed=sorted(b_actions), note=b['note']))
             if right_ids is not None:
@@ -285,7 +310,7 @@ def compare_reviews(packet, key, left, right, *, right_packet=None, right_key=No
         support_agreement=agreement(support_same, len(candidates)),
         checklist_agreement=agreement(checklist_same, len(candidates)),
         action_agreement=agreement(actions_same, action_total), support_confusion=confusion,
-        disagreements=differences,
+        outcome_agreement=agreement(outcome_same, len(candidates)), by_case=by_case, disagreements=differences,
         limitation='Agreement does not establish factual correctness or independent review.')
     if right_packet is not None:
         result['second_packet_sha256'] = right_key['packet_sha256']
