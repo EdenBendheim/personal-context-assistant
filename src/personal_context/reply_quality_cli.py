@@ -11,11 +11,11 @@ from .reply_review_form import rating_template, render_review_form
 from .strict_json import DuplicateJSONField, unique_object
 
 
-def _load_ratings(path):
+def _load_json(path, label):
     try:
         return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
     except DuplicateJSONField:
-        raise ValueError('Ratings JSON has a duplicate field') from None
+        raise ValueError(f'{label} JSON has a duplicate field') from None
 
 
 def main(argv=None):
@@ -40,17 +40,17 @@ def main(argv=None):
         if condition_flags != (args.action == 'contrast',) * 2:
             raise ValueError('Provide both --baseline and --comparison for contrast only')
         inputs = load_study(args.manifest)
-        study = json.loads(args.study.read_text())
-        criteria = json.loads(args.criteria.read_text())
+        study = _load_json(args.study, 'Study')
+        criteria = _load_json(args.criteria, 'Criteria')
         packet, key = prepare_reviews(inputs, study, criteria, seed=args.seed)
         if args.action == 'export':
             result = dict(packet=packet, rating_template=rating_template(packet))
         elif args.action == 'form':
             result = None
         else:
-            ratings = _load_ratings(args.ratings)
+            ratings = _load_json(args.ratings, 'Ratings')
             if args.action == 'compare':
-                result = compare_reviews(packet, key, ratings, _load_ratings(args.second_ratings))
+                result = compare_reviews(packet, key, ratings, _load_json(args.second_ratings, 'Second ratings'))
             elif args.action == 'contrast':
                 result = contrast_reviews(packet, key, ratings, baseline=args.baseline, comparison=args.comparison)
             else:
