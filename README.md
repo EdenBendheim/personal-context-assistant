@@ -2,6 +2,11 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**December 8 reviewer comparison.** The coordinator can compare complete
+reviews from independently shuffled forms. The report identifies disputed
+criteria and drafts whose supported-and-complete outcome changes.
+[Compare two completed reviews](experiments/REVIEW-WORKFLOW-2026-11-17.md#compare-two-completed-reviews)
+
 **December 5 reply diagnostics.** The coordinator can replay ratings to see
 missed actions, mode-level outcomes, and gains or losses on matched cases.
 The November 16 archive reproduces five gains and one loss across 18 pairs.
@@ -808,10 +813,10 @@ an unfinished download. It lists pending drafts and missing reviewer fields
 without computing quality scores. A blank factual-support choice or note stays
 pending. An unchecked action is a judgment of incompleteness, not missing data.
 
-Compare two completed reviews with `reply_quality_cli compare`, the same fixed
-inputs and seed, `--ratings FIRST.json --second-ratings SECOND.json --output
-NEW_PATH`. It reports factual-support agreement, action-checklist agreement,
-and individual disagreements once per distinct wording. Repeated attempts do
-not multiply the reviewer sample. Reviewer type, prior exposure and identical
-files are reported. Agreement alone does not establish correctness or reviewer
-independence. Human ratings remain to be collected.
+Compare two completed reviews of the same study with
+`reply_quality_cli compare --ratings FIRST.json --second-ratings SECOND.json`.
+Use the first form's original `--seed` and add `--second-seed` if the second
+form used another seed. The report counts each distinct wording once per case
+and identifies disagreements in factual support, action criteria, and the
+supported-and-complete outcome. Human ratings remain to be collected.
+[Full command and report fields](experiments/REVIEW-WORKFLOW-2026-11-17.md#compare-two-completed-reviews)

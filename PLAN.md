@@ -59,6 +59,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Verify partial rating download, guarded restore, and scoring refusal in the masked form.
 - [x] Audit required-source coverage for the archived held-out reply-quality fixture.
 - [x] Explain archived outcomes by task criterion and by matched case and mode.
+- [x] Compare complete reviews across shuffle seeds and locate outcome-changing disagreements.
 - [ ] Collect independent human ratings and inspect disagreements before further prompt changes.
 - [ ] Approximately 50 held-out reply situations, subject to suitable data availability.
 - [ ] Blind style/preference comparison with generic drafting, factual support, edits, latency/cost.
@@ -187,3 +188,8 @@ December 5 added coordinator reports for criterion counts and paired gains or
 losses. The reports use complete ratings and keep every planned attempt in the
 count. The November 16 experiment and its original scores replay unchanged.
 The paired report can locate misses after another reviewer rates the packet.
+
+December 8 connected the new shuffled review form to the archived comparison.
+A scripted replay matched all 24 wordings and flagged one deliberate outcome
+disagreement. Collect human ratings with the second form, then examine the
+criteria that disagree and whether those differences change the reported outcomes.

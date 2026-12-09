@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import test_reply_quality as fixtures
+from personal_context.live_generation import load_study
 from personal_context.reply_quality import prepare_reviews
 from personal_context.reply_quality_cli import main
 
@@ -64,3 +65,58 @@ class ReplyQualityCLIInputTests(unittest.TestCase):
             result = json.loads(output.read_text())
             self.assertEqual(result['second_packet_sha256'], second_key['packet_sha256'])
             self.assertEqual([], result['disagreements'])
+
+    def test_archived_review_compares_with_scripted_reshuffle(self):
+        fixture = fixtures.ROOT / 'examples/reply_quality_evaluation'
+        archive = fixtures.ROOT / 'experiments/reply-prompts-2026-11-16'
+        study_path = archive / 'evaluation-results.json'
+        archived_ratings_path = archive / 'evaluation-ratings.json'
+        inputs = load_study(fixture / 'manifest.json')
+        study = json.loads(study_path.read_text())
+        criteria = json.loads((fixture / 'criteria.json').read_text())
+        archived = json.loads(archived_ratings_path.read_text())
+        original, _ = prepare_reviews(inputs, study, criteria, seed=29)
+        shuffled, key = prepare_reviews(inputs, study, criteria, seed=20261204)
+        original_ids = {(case['case_id'], row['wording']): row['id']
+                        for case in original['cases'] for row in case['candidates']}
+        right = dict(archived, packet_sha256=key['packet_sha256'], ratings={})
+        moved = 0
+        for case in shuffled['cases']:
+            for row in case['candidates']:
+                original_id = original_ids[case['case_id'], row['wording']]
+                moved += original_id != row['id']
+                right['ratings'][row['id']] = archived['ratings'][original_id].copy()
+        self.assertEqual((24, 22), (len(right['ratings']), moved))
+        base = [str(fixture / 'manifest.json'), str(study_path), str(fixture / 'criteria.json')]
+        with TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+            right_file = Path(directory) / 'scripted-second.json'
+            right_file.write_text(json.dumps(right))
+            right_score_file = Path(directory) / 'right-score.json'
+            main(['score', *base, '--seed', '20261204', '--ratings', str(right_file),
+                  '--output', str(right_score_file)])
+            expected_score = json.loads((archive / 'evaluation-scores.json').read_text())
+            self.assertEqual(expected_score['conditions'], json.loads(right_score_file.read_text())['conditions'])
+            args = ['compare', *base, '--seed', '29', '--ratings', str(archived_ratings_path),
+                    '--second-seed', '20261204', '--second-ratings', str(right_file)]
+            match = Path(directory) / 'match.json'
+            main([*args, '--output', str(match)])
+            comparison = json.loads(match.read_text())
+            self.assertEqual([], comparison['disagreements'])
+            self.assertEqual(dict(agree=24, total=24, fraction=1.0), comparison['outcome_agreement'])
+            self.assertFalse(comparison['identical_rating_files'])
+
+            passed = next(row for row in expected_score['attempts']
+                          if row.get('complete') and row.get('support') == 'supported')
+            case = next(case for case in original['cases'] if case['case_id'] == passed['case_id'])
+            wording = next(row['wording'] for row in case['candidates'] if row['id'] == passed['candidate_id'])
+            right_case = next(case for case in shuffled['cases'] if case['case_id'] == passed['case_id'])
+            right_id = next(row['id'] for row in right_case['candidates'] if row['wording'] == wording)
+            right['ratings'][right_id].update(support='uncertain', note='Scripted disagreement for verification.')
+            right_file.write_text(json.dumps(right))
+            changed = Path(directory) / 'changed.json'
+            main([*args, '--output', str(changed)])
+            comparison = json.loads(changed.read_text())
+            self.assertEqual(1, len(comparison['disagreements']))
+            row = comparison['disagreements'][0]
+            self.assertEqual((passed['candidate_id'], right_id, {'left': True, 'right': False}),
+                             (row['candidate_id'], row['right_candidate_id'], row['supported_and_complete']))

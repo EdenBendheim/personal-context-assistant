@@ -75,9 +75,8 @@ blocks external resources and network connections.
 
 Use the same inputs and seed for `progress`, `score` and `compare`. `progress`
 lists pending judgments without quality scores. `score` requires every draft
-and reviewer field, and checks complete attempt coverage. `compare` accepts two
-completed files and reports support/action disagreements once per distinct
-wording. Agreement does not prove correctness or reviewer independence.
+and reviewer field, and checks complete attempt coverage. Use `compare` to
+find support and action disagreements between two complete rating files.
 
 For independent review, the coordinator should keep the study labels and seed
 separate from the reviewer. A local form for all 24 distinct held-out wordings
@@ -108,6 +107,45 @@ PYTHONPATH=src python3 -m personal_context.reply_quality_cli form \
 4. Reopen the same form and choose the JSON file under **Resume saved ratings**.
    If the current tab has unsaved edits, decide whether to replace them.
    The form rejects a file from another packet before replacing any entries.
+
+### Compare two completed reviews
+
+Use the archived assistant ratings as the first file. Use the original seed
+of the second form for `--second-seed`. Here the second form uses `20261204`, the
+seed in the resume example. Save the comparison locally because it includes
+reviewer notes.
+
+```sh
+fixture=examples/reply_quality_evaluation
+archive=experiments/reply-prompts-2026-11-16
+PYTHONPATH=src python3 -m personal_context.reply_quality_cli compare \
+  "$fixture/manifest.json" "$archive/evaluation-results.json" "$fixture/criteria.json" \
+  --seed 29 --ratings "$archive/evaluation-ratings.json" \
+  --second-seed 20261204 --second-ratings "$review_dir/second-ratings.json" \
+  --output "$review_dir/comparison.json"
+```
+
+When both files use the same form, omit `--second-seed`. Each rating file
+must match the fingerprint of its own form and include every judgment.
+The two forms must share the study, evidence, criteria, exact wordings,
+and original attempt mapping.
+
+Use `by_case` to find criteria that only one reviewer checked. In
+`disagreements`, `supported_and_complete` shows whether each judgment
+passes both checks. When the seeds differ, `candidate_id` identifies the
+draft in the first form and `right_candidate_id` identifies it in the
+second. Each comparison counts a distinct wording once within its case.
+The `identical_rating_files` flag compares parsed documents, including
+their notes and metadata. Review agreement alone cannot verify
+independence or factual correctness.
+
+On December 8, the scripted replay changed 22 of the 24 draft IDs while
+retaining the archived condition counts. One staged support change
+produced one outcome disagreement. Run the replay with:
+
+```sh
+PYTHONPATH=src python3 -m unittest discover -s tests -p test_reply_quality_cli_inputs.py -v
+```
 
 ## Verification and limits
 

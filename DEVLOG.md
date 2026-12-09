@@ -1,5 +1,22 @@
 # Development log
 
+## December 8, 2026
+
+- Added `compare --second-seed` for two complete reviews of the same study.
+  The coordinator checks both packet fingerprints before aligning exact
+  wordings within each case. The comparison retains both draft IDs.
+- Added per-case support and checklist disagreement counts and per-criterion
+  counts for actions checked by either reviewer. The report identifies
+  judgments that change whether a reply is supported and complete.
+- The scripted replay matched all 24 archived wordings after 22 IDs changed.
+  It reproduced the archived condition counts and flagged one deliberate
+  outcome disagreement. The coordinator also rejects duplicate JSON fields
+  in study and criteria files.
+- Independent human ratings remain open. Interview explanation. “I can give
+  two reviewers differently shuffled drafts and compare their judgments
+  against the same evidence, down to the specific action they disagreed on.”
+  [Compare two completed reviews](experiments/REVIEW-WORKFLOW-2026-11-17.md#compare-two-completed-reviews)
+
 ## December 5, 2026
 
 - Added `diagnose` for action and mode counts and `contrast` for matched
