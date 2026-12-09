@@ -218,17 +218,49 @@ def summarize_reviews(packet, key, ratings):
                 attempts=unblinded)
 
 
-def compare_reviews(packet, key, left, right):
-    """Compare completed judgments once per distinct wording, not per attempt."""
-    # Apply the same complete-file requirements as scoring, including key coverage.
-    summarize_reviews(packet, key, left)
-    summarize_reviews(packet, key, right)
-    candidates = validate_review_key(packet, key)
+def _align_review_candidates(packet, key, right_packet, right_key):
+    def case_context(document):
+        return [{name: value for name, value in case.items() if name != 'candidates'}
+                for case in document['cases']]
+
+    def ids_by_wording(document):
+        return {(case['case_id'], candidate['wording']): candidate['id']
+                for case in document['cases'] for candidate in case['candidates']}
+
+    if (key['study_sha256'] != right_key['study_sha256'] or packet['split'] != right_packet['split']
+            or case_context(packet) != case_context(right_packet)):
+        raise ValueError('Both packets must use the same study, cases, evidence and criteria')
+    left_ids, right_ids = ids_by_wording(packet), ids_by_wording(right_packet)
+    if left_ids.keys() != right_ids.keys() or any(
+            len(ids) != sum(len(case['candidates']) for case in document['cases'])
+            for ids, document in ((left_ids, packet), (right_ids, right_packet))):
+        raise ValueError('Both packets must contain the same distinct wordings in each case')
+    left_to_right = {candidate: right_ids[wording] for wording, candidate in left_ids.items()}
+    right_to_left = {right_id: left_id for left_id, right_id in left_to_right.items()}
+    aligned = [row | {'candidate_id': right_to_left.get(row['candidate_id'])}
+               for row in right_key['attempts']]
+    if aligned != key['attempts']:
+        raise ValueError('Both packets must map the same wordings to the original attempts')
+    return left_to_right
+
+
+def compare_reviews(packet, key, left, right, *, right_packet=None, right_key=None):
+    """Compare completed judgments once per distinct wording, with optional reshuffling."""
+    if (right_packet is None) != (right_key is None):
+        raise ValueError('Provide the second reviewer packet and its key together')
+    candidates, _ = _read_reviews(packet, key, left, partial=False)
+    right_ids = None
+    if right_packet is None:
+        _read_reviews(packet, key, right, partial=False)
+    else:
+        _read_reviews(right_packet, right_key, right, partial=False)
+        right_ids = _align_review_candidates(packet, key, right_packet, right_key)
     confusion = {label: dict.fromkeys(SUPPORT_RATINGS, 0) for label in SUPPORT_RATINGS}
     support_same = checklist_same = actions_same = action_total = 0
     differences = []
     for candidate_id, case in candidates.items():
-        a, b = left['ratings'][candidate_id], right['ratings'][candidate_id]
+        right_id = candidate_id if right_ids is None else right_ids[candidate_id]
+        a, b = left['ratings'][candidate_id], right['ratings'][right_id]
         a_actions, b_actions = set(a['completed']), set(b['completed'])
         support_same += a['support'] == b['support']
         checklist_same += a_actions == b_actions
@@ -237,12 +269,15 @@ def compare_reviews(packet, key, left, right):
             action_total += 1
             actions_same += (action in a_actions) == (action in b_actions)
         if a['support'] != b['support'] or a_actions != b_actions:
-            differences.append(dict(candidate_id=candidate_id, case_id=case['case_id'],
+            difference = dict(candidate_id=candidate_id, case_id=case['case_id'],
                 left=dict(support=a['support'], completed=sorted(a_actions), note=a['note']),
-                right=dict(support=b['support'], completed=sorted(b_actions), note=b['note'])))
+                right=dict(support=b['support'], completed=sorted(b_actions), note=b['note']))
+            if right_ids is not None:
+                difference['right_candidate_id'] = right_id
+            differences.append(difference)
     def agreement(count, total):
         return dict(agree=count, total=total, fraction=count/total if total else None)
-    return dict(version=1, packet_sha256=digest(packet), study_sha256=key['study_sha256'],
+    result = dict(version=1, packet_sha256=digest(packet), study_sha256=key['study_sha256'],
         unit='distinct candidate wording', candidates=len(candidates),
         reviewers={name: dict(kind=value['reviewer_kind'], prior_exposure=value['prior_exposure'])
                    for name, value in (('left', left), ('right', right))},
@@ -252,3 +287,6 @@ def compare_reviews(packet, key, left, right):
         action_agreement=agreement(actions_same, action_total), support_confusion=confusion,
         disagreements=differences,
         limitation='Agreement does not establish factual correctness or independent review.')
+    if right_packet is not None:
+        result['second_packet_sha256'] = right_key['packet_sha256']
+    return result
