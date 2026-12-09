@@ -27,6 +27,7 @@ def main(argv=None):
     parser.add_argument('--seed', type=int, required=True, help='Use the same coordinator seed for export and score')
     parser.add_argument('--ratings', type=Path, help='Ratings file for scoring, diagnostics or progress')
     parser.add_argument('--second-ratings', type=Path, help='Second completed file for compare only')
+    parser.add_argument('--second-seed', type=int, help='Shuffle seed of the second review form for compare only')
     parser.add_argument('--baseline', help='Baseline condition name for contrast')
     parser.add_argument('--comparison', help='Comparison condition name for contrast')
     parser.add_argument('--output', type=Path, required=True, help='New output file (HTML for form, JSON otherwise)')
@@ -36,6 +37,8 @@ def main(argv=None):
             raise ValueError('Provide --ratings for score, diagnose, contrast, progress or compare only')
         if (args.action == 'compare') != (args.second_ratings is not None):
             raise ValueError('Provide --second-ratings for compare only')
+        if args.second_seed is not None and args.action != 'compare':
+            raise ValueError('Provide --second-seed for compare only')
         condition_flags = (args.baseline is not None, args.comparison is not None)
         if condition_flags != (args.action == 'contrast',) * 2:
             raise ValueError('Provide both --baseline and --comparison for contrast only')
@@ -50,7 +53,12 @@ def main(argv=None):
         else:
             ratings = _load_json(args.ratings, 'Ratings')
             if args.action == 'compare':
-                result = compare_reviews(packet, key, ratings, _load_json(args.second_ratings, 'Second ratings'))
+                right = _load_json(args.second_ratings, 'Second ratings')
+                right_packet = right_key = None
+                if args.second_seed is not None:
+                    right_packet, right_key = prepare_reviews(inputs, study, criteria, seed=args.second_seed)
+                result = compare_reviews(packet, key, ratings, right,
+                                         right_packet=right_packet, right_key=right_key)
             elif args.action == 'contrast':
                 result = contrast_reviews(packet, key, ratings, baseline=args.baseline, comparison=args.comparison)
             else:
