@@ -26,7 +26,9 @@ jobs:
       - name: Fixed synthetic retrieval benchmark
         run: python -m personal_context.evaluation examples/benchmark/manifest.json --split all
       - name: Scripted generation contract regression (not model quality)
-        run: python -m personal_context.generation_evaluation examples/drafting/manifest.json
+        run: |
+          python -m personal_context.generation_evaluation examples/drafting/manifest.json
+          python -m personal_context.generation_evaluation examples/schedule_checks/manifest.json
       - name: Validate fixed followup study and source labels without evaluation
         run: python -m personal_context.evidence_coverage examples/reply_followups/manifest.json examples/reply_followups/coverage.json --validate-only
       - name: Check required sources for held-out synthetic reply cases

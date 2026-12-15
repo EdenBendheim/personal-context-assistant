@@ -2,6 +2,10 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**December 14 scheduling review.** The browser flags explicit dates and clock
+times when they are missing from the quotes cited by that draft segment.
+[Run the scheduling examples](#scheduling-review-hints)
+
 **December 8 reviewer comparison.** The coordinator can compare complete
 reviews from independently shuffled forms. The report identifies disputed
 criteria and drafts whose supported-and-complete outcome changes.
@@ -713,6 +717,29 @@ Fixture labels come from the author; elapsed times measure infrastructure only.
 The November 1 real-model study is separate from this scripted suite. Its public
 receipts record actual local model/runtime downloads and inference failures;
 no style-quality improvement or paid service is claimed.
+
+### Scheduling review hints
+
+In **Generated wording and support**, look for **Check these dates or times
+against the sources**. The hint lists calendar dates written as `YYYY-MM-DD`
+and clock times such as `14:00` or `2 p.m.` that are missing from that
+segment's own cited quotes. It appears on the original wording, including
+after edits. Review the saved revision against its sources before marking it
+usable.
+
+The check compares local clock values without interpreting time zones,
+relative dates, changes of plan, or negation. For example, a quote saying
+“Please do not arrive at 16:00” contains the same clock time as “Please
+arrive at 4 pm.” Both still require human review.
+
+```sh
+PYTHONPATH=src python3 -m personal_context.generation_evaluation examples/schedule_checks/manifest.json
+```
+
+Four synthetic cases check equivalent clocks, an unmatched time, an uncited
+question with a date and time, and a matched clock in a negated quote. The
+report records counts and whether the hints matched the fixture, with
+no message bodies or draft wording.
 
 ## Preview contact data removal
 

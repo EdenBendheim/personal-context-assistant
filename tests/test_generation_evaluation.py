@@ -9,6 +9,7 @@ from personal_context.generation_evaluation import evaluate_generation
 from personal_context.generation import generate
 
 FIXTURE=Path(__file__).resolve().parents[1]/'examples/drafting/manifest.json'
+SCHEDULE_FIXTURE=FIXTURE.parents[1]/'schedule_checks/manifest.json'
 
 
 class GenerationEvaluationTests(unittest.TestCase):
@@ -27,6 +28,23 @@ class GenerationEvaluationTests(unittest.TestCase):
             return result
         with patch('personal_context.generation_evaluation.generate',side_effect=broken):
             self.assertGreater(evaluate_generation(FIXTURE)['failed'],0)
+
+    def test_schedule_cases_require_exact_hints_without_reporting_draft_values(self):
+        report = evaluate_generation(SCHEDULE_FIXTURE)
+        self.assertEqual(4, report['passed'])
+        self.assertEqual([0, 1, 2, 0], [row['schedule_check_count'] for row in report['cases']])
+        self.assertTrue(all(row['schedule_checks_match'] for row in report['cases']))
+        self.assertEqual(2, report['contradicted_fixture_wordings_requiring_human_review'])
+        self.assertNotIn('4 pm', json.dumps(report))
+
+        def wrong_hint(engine, request, provider):
+            result = generate(engine, request, provider)
+            for check in result.get('schedule_checks', []):
+                check['segment'] += 1
+            return result
+
+        with patch('personal_context.generation_evaluation.generate', side_effect=wrong_hint):
+            self.assertEqual(2, evaluate_generation(SCHEDULE_FIXTURE)['failed'])
 
     def test_mutated_manifest_identity_and_duplicate_cases_are_rejected(self):
         manifest=json.loads(FIXTURE.read_text())

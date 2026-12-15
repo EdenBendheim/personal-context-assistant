@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "kind": "synthetic generation contract regression",
+  "messages": "messages.jsonl",
+  "cases": [
+    {
+      "id": "equivalent-clock-and-date",
+      "request": {
+        "owner": "owner@example.invalid",
+        "contact": "alex@example.invalid",
+        "before": "2026-09-04T00:00:00Z",
+        "query": "demo"
+      },
+      "response": {
+        "segments": [
+          {
+            "text": "The demo is on 2026-09-03 at 2 p.m.",
+            "kind": "fact",
+            "support": [
+              {
+                "evidence_key": "message-1",
+                "quote": "The demo is on 2026-09-03 at 14:00."
+              }
+            ]
+          }
+        ],
+        "abstain_reason": null
+      },
+      "expected_status": "needs_review",
+      "semantic_label": "supported",
+      "expected_schedule_checks": []
+    },
+    {
+      "id": "different-clock",
+      "request": {
+        "owner": "owner@example.invalid",
+        "contact": "alex@example.invalid",
+        "before": "2026-09-04T00:00:00Z",
+        "query": "demo"
+      },
+      "response": {
+        "segments": [
+          {
+            "text": "The demo starts at 4 pm on 2026-09-03.",
+            "kind": "fact",
+            "support": [
+              {
+                "evidence_key": "message-1",
+                "quote": "The demo is on 2026-09-03 at 14:00."
+              }
+            ]
+          }
+        ],
+        "abstain_reason": null
+      },
+      "expected_status": "needs_review",
+      "semantic_label": "contradicted",
+      "expected_schedule_checks": [
+        {
+          "segment": 1,
+          "unmatched": [
+            {
+              "kind": "time",
+              "text": "4 pm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "new-date-and-uncited-question",
+      "request": {
+        "owner": "owner@example.invalid",
+        "contact": "alex@example.invalid",
+        "before": "2026-09-04T00:00:00Z",
+        "query": "demo"
+      },
+      "response": {
+        "segments": [
+          {
+            "text": "Could we discuss the demo on 2026-09-04 at 2 pm?",
+            "kind": "question",
+            "support": []
+          }
+        ],
+        "abstain_reason": null
+      },
+      "expected_status": "needs_review",
+      "semantic_label": "not_applicable",
+      "expected_schedule_checks": [
+        {
+          "segment": 1,
+          "unmatched": [
+            {
+              "kind": "date",
+              "text": "2026-09-04"
+            },
+            {
+              "kind": "time",
+              "text": "2 pm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "matched-clock-in-negated-quote",
+      "request": {
+        "owner": "owner@example.invalid",
+        "contact": "alex@example.invalid",
+        "before": "2026-09-04T00:00:00Z",
+        "query": "demo"
+      },
+      "response": {
+        "segments": [
+          {
+            "text": "Please arrive at 4 pm for the demo.",
+            "kind": "fact",
+            "support": [
+              {
+                "evidence_key": "message-1",
+                "quote": "Please do not arrive at 16:00."
+              }
+            ]
+          }
+        ],
+        "abstain_reason": null
+      },
+      "expected_status": "needs_review",
+      "semantic_label": "contradicted",
+      "expected_schedule_checks": []
+    }
+  ]
+}

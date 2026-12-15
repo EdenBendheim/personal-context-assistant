@@ -54,9 +54,15 @@ def evaluate_generation(manifest_path):
             expected_calls=0 if case['expected_status']=='needs_history' else 1
             passed=(status==case['expected_status'] and provider.calls==expected_calls
                 and (status!='needs_review' or requires_review is True))
-            rows.append(dict(case_id=case['id'],expected_status=case['expected_status'],actual_status=status,
+            row = dict(case_id=case['id'],expected_status=case['expected_status'],actual_status=status,
                 provider_calls=provider.calls,support_review_required=requires_review,
-                fixture_semantic_label=case['semantic_label'],passed=passed,elapsed_seconds=elapsed))
+                fixture_semantic_label=case['semantic_label'],passed=passed,elapsed_seconds=elapsed)
+            if 'expected_schedule_checks' in case:
+                checks = result.get('schedule_checks', [])
+                row['schedule_check_count'] = sum(len(check['unmatched']) for check in checks)
+                row['schedule_checks_match'] = checks == case['expected_schedule_checks']
+                row['passed'] = passed and row['schedule_checks_match']
+            rows.append(row)
         finally:store.close()
     return dict(version=1,task=manifest['kind'],prompt_version=PROMPT_VERSION,
         benchmark_sha256=hashlib.sha256(raw+b'\0'+fixture).hexdigest(),case_count=len(rows),

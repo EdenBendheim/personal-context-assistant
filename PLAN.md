@@ -31,6 +31,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Reject unavailable/nonliteral quotes and stale context; abstain when factual history is insufficient.
 - [x] Add an opt-in local model adapter using retrieved citations and recipient examples, with strict response validation, abstention and revision-bound human support review.
 - [x] Verify a real installed, cloud-disabled local model on synthetic reply cases, with model/file receipts and failures retained.
+- [x] Surface explicit dates and times missing from a generated segment's cited quotes. Verify the saved wording flow and cover literal matches and misses in a separate synthetic fixture.
 - [ ] Add semantic support checks for generated factual prose and evaluate style/reply quality.
 
 ## Milestone 3 — useful application

@@ -1,5 +1,23 @@
 # Development log
 
+## December 14, 2026
+
+- Added a hint when a generated segment contains a calendar date or clock
+  time missing from its own cited quotes. Equivalent clock formats match.
+  Questions and social segments get the same check.
+- In a Playwright run with synthetic messages, the browser surfaced both
+  unmatched times alongside their original segments. After a wording edit,
+  the page kept the original hints and required a source check for the
+  new revision before enabling the usable decision.
+- All 233 Python tests, five JavaScript tests, four scheduling cases, 13
+  existing drafting cases and 20 retrieval cases passed. The memory and
+  draft walkthroughs passed and the archived November reply scores
+  reproduced byte for byte.
+- Time zones, relative dates and meaning still need human review. The
+  synthetic negation case deliberately produces no hint even though the
+  draft reverses the source. Independent reply ratings remain open.
+  [Reproduce the four scheduling cases](README.md#scheduling-review-hints)
+
 ## December 8, 2026
 
 - Added `compare --second-seed` for two complete reviews of the same study.
