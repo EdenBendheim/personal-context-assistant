@@ -6,6 +6,7 @@ import json
 
 from .drafts import CitedQuote, DraftRequest, ReviewPacket, packet_dict
 from .memory import nonempty
+from .schedule_checks import schedule_checks
 
 
 @dataclass(frozen=True)
@@ -69,12 +70,16 @@ def validate_proposal(proposal: GeneratedProposal, packet: ReviewPacket) -> dict
     wording = '\n\n'.join(s['text'] for s in segments)
     if len(wording) > 6000:
         raise ValueError('Generated draft exceeds 6,000 characters')
-    return dict(status='needs_review', draft_text=wording, citations=citations, segments=segments,
+    checks = schedule_checks(segments, citations)
+    result = dict(status='needs_review', draft_text=wording, citations=citations, segments=segments,
         generation_kind='generative', support_review_required=True,
         review_notes=['Every segment requires human factual and wording review before a usable rating.',
             'Literal support proves quote provenance, not that generated wording follows from it.',
             'Segment kinds are provider suggestions: social/question text can still contain unsupported claims.',
             'This draft is not approval or authorization to send a message.'])
+    if checks:
+        result['schedule_checks'] = checks
+    return result
 
 
 def generate(engine, request: DraftRequest, provider: GenerationProvider) -> dict:
