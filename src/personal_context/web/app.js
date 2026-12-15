@@ -116,10 +116,18 @@ function renderSegments(result) {
   $("segment-state").textContent = result.text === result.original.draft_text
     ? "This segment list describes the saved original wording."
     : "This segment list describes the original model draft. Check your current edited wording separately.";
+  const scheduleChecks = new Map((result.original.schedule_checks || []).map(check => [check.segment, check.unmatched]));
   for (const [index, segment] of result.original.segments.entries()) {
     const section = document.createElement("section"); section.className = "source";
     addText(section, "h4", `Segment ${index+1} · ${segment.kind} (provider label)`);
     addText(section, "p", segment.text, "snippet");
+    const unmatched = scheduleChecks.get(index + 1);
+    if (unmatched?.length) {
+      addText(section, "p", "Check these dates or times against the sources.");
+      const values = document.createElement("ul");
+      for (const detail of unmatched) addText(values, "li", detail.text);
+      section.append(values);
+    }
     if (!segment.citation_labels.length) addText(section, "p", "No cited factual support for this segment.", "muted");
     for (const label of segment.citation_labels) {
       const citation = result.original.citations.find(item => item.label === label);
