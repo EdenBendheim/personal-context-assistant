@@ -35,6 +35,19 @@ class ScheduleCheckTests(unittest.TestCase):
         self.assertEqual([{'segment': 2, 'unmatched': [{'kind': 'time', 'text': '2 pm'}]}],
                          result['schedule_checks'])
 
+    def test_matching_clock_requires_the_same_explicit_zone(self):
+        source = [{'label': 1, 'quote': 'Demo at 14:00 EDT. Call at 15:00 GMT.'}]
+        draft = 'Demo at 2 pm UTC-04:00. Could we call at 3 pm UTC or at 2 pm PST?'
+        self.assertEqual([{'segment': 1, 'unmatched': [{'kind': 'time', 'text': '2 pm PST'}]}],
+                         schedule_checks([{'text': draft, 'citation_labels': [1]}], source))
+
+    def test_added_or_dropped_zone_needs_review(self):
+        source = [{'label': 1, 'quote': 'Start 14:00 UTC. End at 15:00.'}]
+        draft = 'Start 2 pm and end at 3 pm UTC.'
+        self.assertEqual([{'segment': 1, 'unmatched': [
+            {'kind': 'time', 'text': '2 pm'}, {'kind': 'time', 'text': '3 pm UTC'}]}],
+            schedule_checks([{'text': draft, 'citation_labels': [1]}], source))
+
     def test_ignores_identifiers_and_unrecognized_formats(self):
         sample = 'v2026-09-03 issue-17:00 2026-02-30 17:65 0pm 2026-09-03T17:00:00'
         self.assertEqual([], schedule_checks([{'text': sample, 'citation_labels': []}], []))

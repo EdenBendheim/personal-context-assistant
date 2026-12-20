@@ -4,14 +4,35 @@ from datetime import date
 import re
 
 
+_ZONE_OFFSETS = {
+    'UTC': 0, 'GMT': 0,
+    'EST': -300, 'EDT': -240,
+    'CST': -360, 'CDT': -300,
+    'MST': -420, 'MDT': -360,
+    'PST': -480, 'PDT': -420,
+}
 _SCHEDULE = re.compile(
     r'(?<![\w:/-])(?:'
     r'(?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})'
-    r'|(?P<h12>[0-9]{1,2})(?::(?P<m12>[0-9]{2}))?[ \t]*(?P<period>[ap]\.?m\.?)'
+    r'|(?:(?P<h12>[0-9]{1,2})(?::(?P<m12>[0-9]{2}))?[ \t]*(?P<period>[ap]\.?m\.?)'
     r'|(?P<h24>[0-9]{1,2}):(?P<m24>[0-9]{2})'
+    r')(?:[ \t]+(?P<zone>(?:UTC|GMT)(?:[+-][0-9]{2}:[0-9]{2}|(?![+-]))'
+    r'|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?'
     r')(?![\w:/-])',
     re.IGNORECASE,
 )
+
+
+def _zone_offset(zone):
+    if zone is None:
+        return None
+    zone = zone.upper()
+    if zone in _ZONE_OFFSETS:
+        return _ZONE_OFFSETS[zone]
+    hours, minutes = map(int, zone[4:].split(':'))
+    if minutes >= 60 or hours * 60 + minutes > 14 * 60:
+        raise ValueError('Invalid UTC offset')
+    return (hours * 60 + minutes) * (-1 if zone[3] == '-' else 1)
 
 
 def _schedule_values(text):
@@ -33,7 +54,11 @@ def _schedule_values(text):
             hour, minute = int(match['h24']), int(match['m24'])
             if hour >= 24 or minute >= 60:
                 continue
-        yield ('time', hour * 60 + minute), literal
+        try:
+            zone_offset = _zone_offset(match['zone'])
+        except ValueError:
+            continue
+        yield ('time', hour * 60 + minute, zone_offset), literal
 
 
 def schedule_checks(segments, citations):
