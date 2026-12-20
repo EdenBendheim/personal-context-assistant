@@ -36,9 +36,15 @@ class ScheduleCheckTests(unittest.TestCase):
                          result['schedule_checks'])
 
     def test_matching_clock_requires_the_same_explicit_zone(self):
-        source = [{'label': 1, 'quote': 'Demo at 14:00 EDT. Call at 15:00 GMT.'}]
+        source = [{'label': 1, 'quote': 'Demo at 14:00 GMT-04:00. Call at 15:00 GMT.'}]
         draft = 'Demo at 2 pm UTC-04:00. Could we call at 3 pm UTC or at 2 pm PST?'
         self.assertEqual([{'segment': 1, 'unmatched': [{'kind': 'time', 'text': '2 pm PST'}]}],
+                         schedule_checks([{'text': draft, 'citation_labels': [1]}], source))
+
+    def test_ambiguous_zone_labels_are_compared_as_written(self):
+        source = [{'label': 1, 'quote': 'Start at 14:00 CST.'}]
+        draft = 'Start at 2 pm CST or at 2 pm UTC-06:00?'
+        self.assertEqual([{'segment': 1, 'unmatched': [{'kind': 'time', 'text': '2 pm UTC-06:00'}]}],
                          schedule_checks([{'text': draft, 'citation_labels': [1]}], source))
 
     def test_added_or_dropped_zone_needs_review(self):
@@ -51,3 +57,18 @@ class ScheduleCheckTests(unittest.TestCase):
     def test_ignores_identifiers_and_unrecognized_formats(self):
         sample = 'v2026-09-03 issue-17:00 2026-02-30 17:65 0pm 2026-09-03T17:00:00'
         self.assertEqual([], schedule_checks([{'text': sample, 'citation_labels': []}], []))
+
+    def test_flags_a_swapped_pair_even_when_each_value_appears_in_the_quote(self):
+        source = [{'label': 1, 'quote': 'Demo 2026-09-03 at 14:00 UTC. Call 2026-09-04 at 16:00 UTC.'}]
+        draft = 'Demo 2026-09-03 at 4 pm UTC. Call 2026-09-04 4 pm UTC.'
+        self.assertEqual([{'segment': 1, 'unmatched': [
+            {'kind': 'date_time', 'text': '2026-09-03 at 4 pm UTC'}]}],
+            schedule_checks([{'text': draft, 'citation_labels': [1]}], source))
+
+    def test_separate_citations_do_not_support_a_pair_or_duplicate_a_missing_clock(self):
+        sources = [{'label': 1, 'quote': 'The demo is on 2026-09-03.'},
+                   {'label': 2, 'quote': 'Call me at 14:00.'}]
+        draft = 'Demo 2026-09-03 at 2 pm. Or 2026-09-03 at 3 pm?'
+        self.assertEqual([{'segment': 1, 'unmatched': [
+            {'kind': 'time', 'text': '3 pm'}, {'kind': 'date_time', 'text': '2026-09-03 at 2 pm.'}]}],
+            schedule_checks([{'text': draft, 'citation_labels': [1, 2]}], sources))
