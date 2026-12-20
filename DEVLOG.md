@@ -1,5 +1,19 @@
 # Development log
 
+## December 19, 2026
+
+- Scheduling hints now catch explicit zones added, removed or changed
+  in a draft. A date and time paired in the draft also need to appear
+  together in one cited quote to avoid a hint.
+- In a synthetic browser review, both hints appeared beside the
+  original segments. They stayed with the original after a wording
+  edit, and the new revision still required a factual support check.
+- All 238 Python tests, five JavaScript tests, 20 retrieval cases,
+  13 drafting cases and eight scheduling cases passed. The fixtures
+  cover literal checks. Time-zone conversion, relative dates, and
+  independent reply-quality ratings remain open.
+  [Scheduling examples](README.md#scheduling-review-hints)
+
 ## December 14, 2026
 
 - Added a hint when a generated segment contains a calendar date or clock

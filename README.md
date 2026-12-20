@@ -2,6 +2,10 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**December 19 scheduling review.** The browser flags changed or omitted
+time zones and dates paired with a different time in the cited quotes.
+[See the supported formats and examples](#scheduling-review-hints)
+
 **December 14 scheduling review.** The browser flags explicit dates and clock
 times when they are missing from the quotes cited by that draft segment.
 [Run the scheduling examples](#scheduling-review-hints)
@@ -727,19 +731,26 @@ segment's own cited quotes. It appears on the original wording, including
 after edits. Review the saved revision against its sources before marking it
 usable.
 
-The check compares local clock values without interpreting time zones,
-relative dates, changes of plan, or negation. For example, a quote saying
-“Please do not arrive at 16:00” contains the same clock time as “Please
-arrive at 4 pm.” Both still require human review.
+Clock comparisons include an explicit zone when present. UTC and GMT
+prefixes compare by numeric offset. The check compares common U.S.
+standard and daylight abbreviations as written. For example, `2 pm UTC`
+and `14:00 GMT+00:00` match, while `2 pm UTC+02:00` needs review.
+The check also flags phrases such as `2026-09-03 at 4 pm` when the date
+and time appear separately in the citations but no single quote pairs them.
+
+The check uses local clock values and a limited set of date and time formats.
+Time-zone conversions, relative dates, changes of plan, and negation still
+need human review. A quote saying “Please do not arrive at 16:00” contains
+the same clock time as “Please arrive at 4 pm.”
 
 ```sh
 PYTHONPATH=src python3 -m personal_context.generation_evaluation examples/schedule_checks/manifest.json
 ```
 
-Four synthetic cases check equivalent clocks, an unmatched time, an uncited
-question with a date and time, and a matched clock in a negated quote. The
-report records counts and whether the hints matched the fixture, with
-no message bodies or draft wording.
+Eight synthetic cases cover clock equivalence, unmatched scheduling details,
+changed and omitted zones, a swapped date and time, and a matching time in
+a negated quote. The report gives counts and whether the hints matched the
+fixture. It omits message bodies and draft wording.
 
 ## Preview contact data removal
 

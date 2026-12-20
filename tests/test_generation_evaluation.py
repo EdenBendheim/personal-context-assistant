@@ -31,10 +31,10 @@ class GenerationEvaluationTests(unittest.TestCase):
 
     def test_schedule_cases_require_exact_hints_without_reporting_draft_values(self):
         report = evaluate_generation(SCHEDULE_FIXTURE)
-        self.assertEqual(4, report['passed'])
-        self.assertEqual([0, 1, 2, 0], [row['schedule_check_count'] for row in report['cases']])
+        self.assertEqual(8, report['passed'])
+        self.assertEqual([0, 1, 2, 0, 0, 1, 1, 1], [row['schedule_check_count'] for row in report['cases']])
         self.assertTrue(all(row['schedule_checks_match'] for row in report['cases']))
-        self.assertEqual(2, report['contradicted_fixture_wordings_requiring_human_review'])
+        self.assertEqual(4, report['contradicted_fixture_wordings_requiring_human_review'])
         self.assertNotIn('4 pm', json.dumps(report))
 
         def wrong_hint(engine, request, provider):
@@ -44,7 +44,7 @@ class GenerationEvaluationTests(unittest.TestCase):
             return result
 
         with patch('personal_context.generation_evaluation.generate', side_effect=wrong_hint):
-            self.assertEqual(2, evaluate_generation(SCHEDULE_FIXTURE)['failed'])
+            self.assertEqual(5, evaluate_generation(SCHEDULE_FIXTURE)['failed'])
 
     def test_mutated_manifest_identity_and_duplicate_cases_are_rejected(self):
         manifest=json.loads(FIXTURE.read_text())

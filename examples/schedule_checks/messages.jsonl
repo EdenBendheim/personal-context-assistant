@@ -1,1 +1,2 @@
 {"id":"1","source":"gmail","thread":"demo","author":"alex@example.invalid","recipient":"owner@example.invalid","timestamp":"2026-09-01T10:00:00Z","body":"The demo is on 2026-09-03 at 14:00. Please do not arrive at 16:00."}
+{"id":"2","source":"gmail","thread":"schedule","author":"sam@example.invalid","recipient":"owner@example.invalid","timestamp":"2026-09-01T11:00:00Z","body":"The demo is on 2026-09-03 at 14:00 UTC. The recap is on 2026-09-04 at 16:00 UTC."}

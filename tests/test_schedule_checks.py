@@ -55,7 +55,7 @@ class ScheduleCheckTests(unittest.TestCase):
             schedule_checks([{'text': draft, 'citation_labels': [1]}], source))
 
     def test_ignores_identifiers_and_unrecognized_formats(self):
-        sample = 'v2026-09-03 issue-17:00 2026-02-30 17:65 0pm 2026-09-03T17:00:00'
+        sample = 'v2026-09-03 issue-17:00 2026-02-30 17:65 0pm UTC+02:00 2026-09-03T17:00:00'
         self.assertEqual([], schedule_checks([{'text': sample, 'citation_labels': []}], []))
 
     def test_flags_a_swapped_pair_even_when_each_value_appears_in_the_quote(self):
