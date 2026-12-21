@@ -86,3 +86,20 @@ class GenerationEvaluationTests(unittest.TestCase):
             jsonl.write_bytes(messages + b' ')
             with self.assertRaisesRegex(ValueError, 'messages exceeds'):
                 evaluate_generation(path)
+
+    def test_invalid_schedule_annotations_fail_before_the_provider(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'manifest.json'
+            path.with_name('messages.jsonl').write_bytes((SCHEDULE_FIXTURE.parent / 'messages.jsonl').read_bytes())
+            manifest = json.loads(SCHEDULE_FIXTURE.read_bytes())
+            hint = {'kind': 'time', 'text': '2 pm'}
+            check = {'segment': 1, 'unmatched': [hint]}
+            for value in (None, [check, check], [check | {'segment': True}], [check | {'unmatched': []}],
+                          [check | {'unmatched': [hint | {'kind': 'clock'}]}]):
+                with self.subTest(value=value):
+                    manifest['cases'][0]['expected_schedule_checks'] = value
+                    path.write_text(json.dumps(manifest))
+                    with patch('personal_context.generation_evaluation.generate') as provider:
+                        with self.assertRaisesRegex(ValueError, 'Invalid expected scheduling hints'):
+                            evaluate_generation(path)
+                        provider.assert_not_called()

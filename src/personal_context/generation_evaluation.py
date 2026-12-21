@@ -23,6 +23,25 @@ def _read_input(path, description):
     return raw
 
 
+def _validate_schedule_expectations(checks):
+    message = 'Invalid expected scheduling hints'
+    if not isinstance(checks, list) or len(checks) > 12:
+        raise ValueError(message)
+    last_segment = 0
+    for check in checks:
+        if (not isinstance(check, dict) or set(check) != {'segment', 'unmatched'}
+                or type(check['segment']) is not int or not last_segment < check['segment'] <= 12
+                or not isinstance(check['unmatched'], list) or not check['unmatched']):
+            raise ValueError(message)
+        last_segment = check['segment']
+        for hint in check['unmatched']:
+            if (not isinstance(hint, dict) or set(hint) != {'kind', 'text'}
+                    or hint['kind'] not in ('date', 'time', 'date_time')
+                    or not isinstance(hint['text'], str) or not 1 <= len(hint['text']) <= 2000
+                    or not hint['text'].strip()):
+                raise ValueError(message)
+
+
 class ScriptedProvider:
     def __init__(self,response):self.response=response;self.calls=0
     def generate(self,packet):
@@ -58,6 +77,8 @@ def evaluate_generation(manifest_path):
                 or case['id'] in ids or case.get('expected_status') not in ('needs_review','rejected','provider_abstained','needs_history')
                 or case.get('semantic_label') not in ('supported','contradicted','not_applicable')
                 or type(case.get('include_memory',False)) is not bool):raise ValueError('Invalid scripted drafting case')
+        if 'expected_schedule_checks' in case:
+            _validate_schedule_expectations(case['expected_schedule_checks'])
         ids.add(case['id']);request=DraftRequest(**case['request']);provider=ScriptedProvider(case['response']);store=Store()
         try:
             store.ingest(messages);memory=Memory(store)
