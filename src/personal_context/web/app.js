@@ -142,13 +142,15 @@ function renderReviewState() {
   const state = review.context_current ? "context unchanged" : "context changed — rebuild before marking usable";
   $("review-state").textContent = `Saved revision ${review.revision} · ${state}`;
 }
-function render(result) {
+function render(result, {preserveTask = false} = {}) {
   review = result;
   $("workspace").hidden = false;
   $("contact").value = result.contact; selectedContact = result.contact;
-  const request = result.original.packet.request;
-  $("topic").value = request.query; $("cutoff").value = request.before; $("mode").value = request.mode;
-  $('current-message').value = request.current_message || ''; $('reply-intent').value = request.intent || '';
+  if (!preserveTask) {
+    const request = result.original.packet.request;
+    $("topic").value = request.query; $("cutoff").value = request.before; $("mode").value = request.mode;
+    $('current-message').value = request.current_message || ''; $('reply-intent').value = request.intent || '';
+  }
   $("draft").value = result.text; $("original").textContent = result.original.draft_text;
   renderReviewState();
   $("review-notes").replaceChildren();
@@ -195,7 +197,7 @@ function addSavedReviews(items) {
     option.textContent = `${item.created_at} · ${item.query.slice(0, 70)} · revision ${item.revision}`;
   }
 }
-async function refreshContact({resetSaved = true} = {}) {
+async function refreshContact({resetSaved = true, refreshMemories = true} = {}) {
   const contact = $("contact").value;
   if (!contact) return;
   if (resetSaved) {
@@ -211,21 +213,22 @@ async function refreshContact({resetSaved = true} = {}) {
     $("saved").value = review.review_id;
   }
   await refreshMetrics();
-  await refreshMemory();
+  if (refreshMemories) await refreshMemory();
 }
 async function refreshMetrics() {
   const stats = await api(`/api/summary?contact=${encodeURIComponent($("contact").value)}`);
   $("metrics").textContent = `${stats.reviews} saved · ${stats.context_current_reviews} with current context · ${stats.stale_context_reviews} with changed context · ${stats.rated_current_revisions} current revisions rated · ${stats.changed_drafts} edited. Decisions: ${JSON.stringify(stats.decisions)}. ${stats.metric_note}`;
 }
-async function load(id, {resetSaved = false} = {}) {
+async function load(id, {resetSaved = false, preserveTask = false} = {}) {
   const result = await api(`/api/reviews/${encodeURIComponent(id)}/current`);
-  render(result);
+  const keepTask = preserveTask && result.review_id === review?.review_id;
+  render(result, {preserveTask: keepTask});
   resetDraftHistories();
   const [wording, feedback] = await Promise.all([
     api(`/api/reviews/${encodeURIComponent(id)}/history/page`),
     api(`/api/reviews/${encodeURIComponent(id)}/feedback/page`)]);
   appendDraftHistory(wording); appendFeedback(feedback);
-  await refreshContact({resetSaved});
+  await refreshContact({resetSaved, refreshMemories: !keepTask});
 }
 function memoryValues() {
   return { kind: $("memory-kind").value, text: $("memory-text").value, reason: $("memory-reason").value,
@@ -233,8 +236,11 @@ function memoryValues() {
 }
 function memoryDirty() { return memoryBaseline && JSON.stringify(memoryValues()) !== memoryBaseline; }
 function taskDirty() {
-  const original = review ? review.original.packet.request : {};
-  return $('current-message').value !== (original.current_message || '') || $('reply-intent').value !== (original.intent || '');
+  const original = review?.original.packet.request;
+  return $('current-message').value !== (original?.current_message || '') ||
+    $('reply-intent').value !== (original?.intent || '') ||
+    Boolean(original && ($('topic').value !== original.query || $('cutoff').value !== original.before ||
+      $('mode').value !== original.mode));
 }
 function discardAllowed(includeMemory = false, includeTask = false) {
   return (!dirty() && (!includeMemory || !memoryDirty()) && (!includeTask || !taskDirty())) ||
@@ -289,17 +295,17 @@ $("support").addEventListener("change", controls);
 $("draft").addEventListener("input", () => { controls(); notice(dirty() ? "Unsaved wording — save before rating." : "Wording matches the saved revision."); });
 $("save").addEventListener("click", () => perform(async () => {
   await api(`/api/reviews/${review.review_id}/edit`, { expected_revision: review.revision, text: $("draft").value });
-  await load(review.review_id); notice("Wording saved.");
+  await load(review.review_id, {preserveTask: true}); notice("Wording saved.");
 }));
 $("feedback-form").addEventListener("submit", event => {
   event.preventDefault(); perform(async () => {
     if (dirty()) throw new Error("Save wording before recording feedback");
     await api(`/api/reviews/${review.review_id}/feedback`, { expected_revision: review.revision,
       decision: $("decision").value, retrieval: $("retrieval").value, style: $("style").value, support: $("support").value, notes: $("feedback-notes").value });
-    await load(review.review_id); notice("Feedback recorded for the saved wording.");
+    await load(review.review_id, {preserveTask: true}); notice("Feedback recorded for the saved wording.");
   });
 });
-window.addEventListener("beforeunload", event => { if (dirty() || memoryDirty()) { event.preventDefault(); event.returnValue = ""; } });
+window.addEventListener("beforeunload", event => { if (dirty() || memoryDirty() || taskDirty()) { event.preventDefault(); event.returnValue = ""; } });
 
 function renderMemory(item) {
   memoryItem = item;
