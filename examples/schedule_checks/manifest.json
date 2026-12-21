@@ -267,6 +267,107 @@
           ]
         }
       ]
+    },
+    {
+      "id": "timestamp-and-clock-first-agree",
+      "request": {
+        "owner": "owner@example.invalid",
+        "contact": "riley@example.invalid",
+        "before": "2026-09-05T00:00:00Z",
+        "query": "demo"
+      },
+      "response": {
+        "segments": [
+          {
+            "text": "The demo is at 2 pm UTC on 2026-09-03.",
+            "kind": "fact",
+            "support": [
+              {
+                "evidence_key": "message-1",
+                "quote": "Demo 2026-09-03T14:00:00Z. Recap 2026-09-04T16:00:00Z."
+              }
+            ]
+          }
+        ],
+        "abstain_reason": null
+      },
+      "expected_status": "needs_review",
+      "semantic_label": "supported",
+      "expected_schedule_checks": []
+    },
+    {
+      "id": "timestamp-seconds-changed",
+      "request": {
+        "owner": "owner@example.invalid",
+        "contact": "riley@example.invalid",
+        "before": "2026-09-05T00:00:00Z",
+        "query": "demo"
+      },
+      "response": {
+        "segments": [
+          {
+            "text": "The demo is at 2026-09-03T14:00:20Z.",
+            "kind": "fact",
+            "support": [
+              {
+                "evidence_key": "message-1",
+                "quote": "Demo 2026-09-03T14:00:00Z. Recap 2026-09-04T16:00:00Z."
+              }
+            ]
+          }
+        ],
+        "abstain_reason": null
+      },
+      "expected_status": "needs_review",
+      "semantic_label": "contradicted",
+      "expected_schedule_checks": [
+        {
+          "segment": 1,
+          "unmatched": [
+            {
+              "kind": "time",
+              "text": "14:00:20Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clock-first-swapped",
+      "request": {
+        "owner": "owner@example.invalid",
+        "contact": "riley@example.invalid",
+        "before": "2026-09-05T00:00:00Z",
+        "query": "demo"
+      },
+      "response": {
+        "segments": [
+          {
+            "text": "The demo is at 4 pm UTC on 2026-09-03.",
+            "kind": "fact",
+            "support": [
+              {
+                "evidence_key": "message-1",
+                "quote": "Demo 2026-09-03T14:00:00Z. Recap 2026-09-04T16:00:00Z."
+              }
+            ]
+          }
+        ],
+        "abstain_reason": null
+      },
+      "expected_status": "needs_review",
+      "semantic_label": "contradicted",
+      "expected_schedule_checks": [
+        {
+          "segment": 1,
+          "unmatched": [
+            {
+              "kind": "date_time",
+              "text": "4 pm UTC on 2026-09-03"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,5 +1,28 @@
 # Development log
 
+## December 20, 2026
+
+- The scheduling check matches clock-first dates and dated timestamps
+  with explicit offsets. Three new scripted cases check clock-first
+  phrasing, swapped dates, and changed timestamp seconds.
+- Saving wording or recording feedback keeps the topic, cutoff, mode,
+  incoming message, and reply goal queued for the next draft.
+  Playwright verified this with an unfinished cutoff and confirmed that
+  the edited revision still requires its own support judgment.
+- Every generated citation label appears on its source card. Playwright
+  opened the same message and its provenance from two distinct quotes
+  using the keyboard.
+- Scripted evaluation bounds fixture reads, rejects duplicate JSON fields,
+  and validates expected scheduling hints. The live study rejects a
+  participant pair split across development and evaluation in either
+  direction. The offline progress indicator now uses the coordinator's
+  blank-note rule.
+- All 245 Python tests, six JavaScript tests, 20 retrieval cases,
+  13 drafting cases, and 11 scheduling cases passed. The November 16
+  archived score reproduced byte for byte. Independent reply-quality
+  ratings and semantic interpretation of scheduling details remain open.
+  [Scheduling examples](README.md#scheduling-review-hints)
+
 ## December 19, 2026
 
 - Scheduling hints now catch explicit zones added, removed or changed

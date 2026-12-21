@@ -33,6 +33,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Verify a real installed, cloud-disabled local model on synthetic reply cases, with model/file receipts and failures retained.
 - [x] Surface explicit dates and times missing from a generated segment's cited quotes. Verify the saved wording flow and cover literal matches and misses in a separate synthetic fixture.
 - [x] Flag mismatched explicit zones and date-and-time pairs in original generated wording, with a synthetic browser review and scripted regression cases.
+- [x] Check clock-first date phrases and ISO timestamps with explicit offsets.
 - [ ] Add semantic support checks for generated factual prose and evaluate style/reply quality.
 
 ## Milestone 3 — useful application
@@ -44,6 +45,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Browse draft wording and revision-bound feedback with separate bounded pages, preserving unsaved editors.
 
 - [x] Build contact selection, source inspection, draft editing/reopening, and feedback in a local review interface.
+- [x] Link each generated quote to its source and keep pending reply inputs when saving or rating the current draft.
 - [x] Add cited-memory creation/correction/withdrawal to that browser interface.
 - [x] Add snapshot-bound contact removal including saved packets and revision copies, with CLI/API/UI confirmation.
 - [x] Rebuild SQLite indexes with integrity and unchanged-record checks.
@@ -62,6 +64,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Audit required-source coverage for the archived held-out reply-quality fixture.
 - [x] Explain archived outcomes by task criterion and by matched case and mode.
 - [x] Compare complete reviews across shuffle seeds and locate outcome-changing disagreements.
+- [x] Keep both directions of a conversation in one reply-study split, validate scripted fixtures, and align browser rating completion with coordinator rules.
 - [ ] Collect independent human ratings and inspect disagreements before further prompt changes.
 - [ ] Approximately 50 held-out reply situations, subject to suitable data availability.
 - [ ] Blind style/preference comparison with generic drafting, factual support, edits, latency/cost.

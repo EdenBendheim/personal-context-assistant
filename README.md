@@ -2,6 +2,11 @@
 
 A communication assistant that retrieves relevant conversation history and the owner's writing examples for a particular contact. The goal is a reviewable draft that sounds appropriate for the recipient and grounds factual claims in inspectable sources.
 
+**December 20 source review.** Select **View cited source** beside a
+generated quote to open its full source and provenance. Saving wording or
+feedback keeps the reply inputs you have prepared for the next draft.
+[Check timestamp and scheduling examples](#scheduling-review-hints)
+
 **December 19 scheduling review.** The browser flags changed or omitted
 time zones and dates paired with a different time in the cited quotes.
 [See the supported formats and examples](#scheduling-review-hints)
@@ -737,6 +742,9 @@ standard and daylight abbreviations as written. For example, `2 pm UTC`
 and `14:00 GMT+00:00` match, while `2 pm UTC+02:00` needs review.
 The check also flags phrases such as `2026-09-03 at 4 pm` when the date
 and time appear separately in the citations but no single quote pairs them.
+It recognizes `4 pm on 2026-09-03` as the same pair. A timestamp such as
+`2026-09-03T16:00:00Z` matches `4 pm UTC on 2026-09-03`. A timestamp
+with nonzero seconds must match those seconds.
 
 The check uses local clock values and a limited set of date and time formats.
 Time-zone conversions, relative dates, changes of plan, and negation still
@@ -747,10 +755,11 @@ the same clock time as “Please arrive at 4 pm.”
 PYTHONPATH=src python3 -m personal_context.generation_evaluation examples/schedule_checks/manifest.json
 ```
 
-Eight synthetic cases cover clock equivalence, unmatched scheduling details,
+Eleven synthetic cases cover clock equivalence, unmatched scheduling details,
 changed and omitted zones, a swapped date and time, and a matching time in
-a negated quote. The report gives counts and whether the hints matched the
-fixture. It omits message bodies and draft wording.
+a negated quote. The cases also check clock-first phrasing and timestamp
+precision. The report gives hint counts and whether they matched the fixture.
+It omits message bodies and draft wording.
 
 ## Preview contact data removal
 
