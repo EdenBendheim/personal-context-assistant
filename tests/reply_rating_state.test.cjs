@@ -62,3 +62,15 @@ test('next pending draft skips empty and complete cases and wraps', () => {
   assert.equal(nextPending(pending, 3), pending[0]);
   assert.equal(nextPending([], 0), undefined);
 });
+
+test('blank notes use the same Unicode whitespace rule as the coordinator', () => {
+  const ratings = completed();
+  for (const note of ['\u0085', '\u001c\u001f', ' \u00a0\u2028 ']) {
+    ratings.ratings['reply-001'].note = note;
+    assert.deepEqual(progress(packet, ratings).pending, [{caseIndex:0, candidateId:'reply-001'}]);
+  }
+  for (const note of ['\ufeff', '\u0085Evidence is missing.', 'Evidence is missing.\u001c']) {
+    ratings.ratings['reply-001'].note = note;
+    assert.deepEqual(progress(packet, ratings).pending, []);
+  }
+});

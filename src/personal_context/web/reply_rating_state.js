@@ -1,5 +1,8 @@
 "use strict";
 const ReplyRatingState = (() => {
+  // Match the coordinator's Python str.strip() for empty review notes.
+  const blankNote = /^[\p{White_Space}\u001c-\u001f]*$/u;
+
   function object(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
   function sameKeys(value, keys) {
     return object(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
@@ -36,7 +39,7 @@ const ReplyRatingState = (() => {
       const count = pending.length;
       for (const candidate of item.candidates) {
         const rating = ratings.ratings[candidate.id];
-        if (rating.support === null || !rating.note.trim()) {
+        if (rating.support === null || blankNote.test(rating.note)) {
           pending.push({caseIndex, candidateId: candidate.id});
         }
       }
