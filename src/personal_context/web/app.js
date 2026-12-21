@@ -97,19 +97,27 @@ function addText(parent, tag, text, className) {
 }
 function evidence(items, container, styles = false) {
   container.replaceChildren();
+  const sources = new Map();
   if (!items.length) addText(container, "p", "No context in this view.", "muted");
   for (const item of items) {
     const section = document.createElement("section"); section.className = "source";
-    const citation = !styles && review.original.citations.find(entry => entry.evidence_key === item.key);
-    addText(section, "h3", styles ? `${item.source} · ${item.timestamp}` : `${citation ? "["+citation.label+"] " : ""}${item.key} · ${item.kind}`);
+    const labels = styles ? "" : review.original.citations
+      .filter(entry => entry.evidence_key === item.key)
+      .map(entry => `[${entry.label}] `).join("");
+    const heading = addText(section, "h3", styles ? `${item.source} · ${item.timestamp}` : `${labels}${item.key} · ${item.kind}`);
     addText(section, "p", styles ? item.body : item.text, "snippet");
     const details = document.createElement("details");
     addText(details, "summary", "Inspect provenance");
     addText(details, "pre", JSON.stringify(styles ? item : item.provenance, null, 2));
     section.append(details); container.append(section);
+    if (!styles) {
+      heading.tabIndex = -1;
+      sources.set(item.key, {heading, details});
+    }
   }
+  return sources;
 }
-function renderSegments(result) {
+function renderSegments(result, sources) {
   const generated = result.original.generation_kind === "generative";
   $("generated-panel").hidden = !generated; $("generated-segments").replaceChildren();
   if (!generated) return;
@@ -133,6 +141,15 @@ function renderSegments(result) {
       const citation = result.original.citations.find(item => item.label === label);
       addText(section, "p", `[${label}] ${citation.evidence_key} · ${citation.kind}`);
       addText(section, "blockquote", citation.quote);
+      const source = sources.get(citation.evidence_key);
+      if (source) {
+        const jump = addText(section, "button", `View cited source [${label}]`);
+        jump.type = "button";
+        jump.addEventListener("click", () => {
+          source.details.open = true;
+          source.heading.focus();
+        });
+      }
     }
     $("generated-segments").append(section);
   }
@@ -155,8 +172,8 @@ function render(result, {preserveTask = false} = {}) {
   renderReviewState();
   $("review-notes").replaceChildren();
   result.original.review_notes.forEach(text => addText($("review-notes"), "li", text));
-  renderSegments(result);
-  evidence(result.original.packet.evidence, $("evidence"));
+  const sources = evidence(result.original.packet.evidence, $("evidence"));
+  renderSegments(result, sources);
   evidence(result.original.packet.style_examples, $("examples"), true);
   $("decision").value = "needs_work"; $("retrieval").value = "not_rated"; $("style").value = "not_rated";
   $("support").value = "not_rated";
