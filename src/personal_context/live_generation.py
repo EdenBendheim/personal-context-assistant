@@ -43,7 +43,7 @@ def load_study(path):
         request = DraftRequest(**case['request'])
         if not all(p.endswith('@example.invalid') for p in (request.owner, request.contact)):
             raise ValueError('Study requests must use invented participants')
-        pair = (request.owner, request.contact)
+        pair = tuple(sorted((request.owner, request.contact)))
         if pair in scopes and scopes[pair] != case['split']:
             raise ValueError('Development and evaluation conversations must be disjoint')
         scopes[pair] = case['split']

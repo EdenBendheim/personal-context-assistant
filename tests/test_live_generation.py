@@ -49,6 +49,17 @@ class LiveGenerationTests(unittest.TestCase):
             self.path.write_text(json.dumps(d))
             with self.assertRaises(ValueError):load_study(self.path)
 
+    def test_reversed_participants_cannot_cross_the_study_split(self):
+        request = self.doc['cases'][1]['request']
+        request.update(owner=CONTACT, contact=OWNER)
+        self.path.write_text(json.dumps(self.doc))
+        with self.assertRaisesRegex(ValueError, 'conversations must be disjoint'):
+            load_study(self.path)
+        self.doc['cases'][1]['split'] = 'development'
+        self.path.write_text(json.dumps(self.doc))
+        cases = load_study(self.path)['document']['cases']
+        self.assertEqual((CONTACT, OWNER), (cases[1]['request']['owner'], cases[1]['request']['contact']))
+
     def test_abstention_reasons_and_no_history_notes_survive_the_study_report(self):
         class Abstaining(Provider):
             def generate(self, packet):
