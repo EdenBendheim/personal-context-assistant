@@ -81,3 +81,18 @@ class ScheduleCheckTests(unittest.TestCase):
         self.assertEqual([{'segment': 1, 'unmatched': [
             {'kind': 'date_time', 'text': '4 pm UTC on 2026-09-03'}]}],
             schedule_checks([{'text': swapped, 'citation_labels': [1]}], sources))
+
+    def test_explicit_timestamps_match_their_written_calendar_date_clock_and_offset(self):
+        sources = [{'label': 1, 'quote': 'Demo 2026-09-03T14:00:00Z. Recap 2026-09-04T16:00-04:00.'}]
+        wording = 'Demo 2 pm UTC on 2026-09-03. Recap 2026-09-04 at 4 pm GMT-04:00.'
+        self.assertEqual([], schedule_checks([{'text': wording, 'citation_labels': [1]}], sources))
+        changed = 'Demo 2026-09-03T14:00:03Z.'
+        self.assertEqual([{'segment': 1, 'unmatched': [{'kind': 'time', 'text': '14:00:03Z'}]}],
+                         schedule_checks([{'text': changed, 'citation_labels': [1]}], sources))
+
+    def test_bad_timestamps_and_unknown_offsets_have_distinct_handling(self):
+        invalid = '2026-02-30T12:00Z 2026-09-03T24:00Z 2026-09-03T12:00+18:00 v2026-09-03T12:00Z'
+        self.assertEqual([], schedule_checks([{'text': invalid, 'citation_labels': []}], []))
+        sources = [{'label': 1, 'quote': 'Demo 2026-09-03T14:00-00:00.'}]
+        self.assertEqual([{'segment': 1, 'unmatched': [{'kind': 'time', 'text': '2 pm UTC'}]}],
+            schedule_checks([{'text': 'Demo 2026-09-03 at 2 pm UTC.', 'citation_labels': [1]}], sources))

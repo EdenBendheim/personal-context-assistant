@@ -4,12 +4,15 @@ from datetime import date
 import re
 
 
+_ISO_DATE = r'[0-9]{4}-[0-9]{2}-[0-9]{2}'
+_OFFSET = r'[+-][0-9]{2}:[0-9]{2}'
 _SCHEDULE = re.compile(
     r'(?<![\w:/+-])(?:'
-    r'(?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})'
+    rf'(?P<stamp_day>{_ISO_DATE})T(?P<stamp_clock>[0-9]{{2}}:[0-9]{{2}}(?::[0-9]{{2}})?)(?P<stamp_zone>Z|{_OFFSET})'
+    rf'|(?P<date>{_ISO_DATE})'
     r'|(?:(?P<h12>[0-9]{1,2})(?::(?P<m12>[0-9]{2}))?[ \t]*(?P<period>[ap]\.?m\.?)'
     r'|(?P<h24>[0-9]{1,2}):(?P<m24>[0-9]{2})'
-    r')(?:[ \t]+(?P<zone>(?:UTC|GMT)(?:[+-][0-9]{2}:[0-9]{2}|(?![+-]))'
+    rf')(?:[ \t]+(?P<zone>(?:UTC|GMT)(?:{_OFFSET}|(?![+-]))'
     r'|EST|EDT|CST|CDT|MST|MDT|PST|PDT))?'
     r')(?![\w:/-])',
     re.IGNORECASE,
@@ -26,18 +29,36 @@ def _zone_key(zone):
         return 0
     if len(zone) == 3:
         return zone
-    hours, minutes = map(int, zone[4:].split(':'))
+    return _offset_minutes(zone[3:])
+
+
+def _offset_minutes(offset):
+    hours, minutes = map(int, offset[1:].split(':'))
     if minutes >= 60 or hours * 60 + minutes > 14 * 60:
         raise ValueError('Invalid UTC offset')
-    return (hours * 60 + minutes) * (-1 if zone[3] == '-' else 1)
+    return (hours * 60 + minutes) * (-1 if offset[0] == '-' else 1)
 
 
 def _schedule_values(text):
     for match in _SCHEDULE.finditer(text):
-        literal = match.group()
+        if match['stamp_day']:
+            try:
+                day = date.fromisoformat(match['stamp_day'])
+                raw_zone = match['stamp_zone'].upper()
+                zone = 0 if raw_zone == 'Z' else _offset_minutes(raw_zone)
+                if raw_zone == '-00:00':
+                    zone = raw_zone
+                hour, minute, *seconds = map(int, match['stamp_clock'].split(':'))
+                second = seconds[0] if seconds else 0
+            except ValueError:
+                continue
+            if hour < 24 and minute < 60 and second < 60:
+                yield ('date', day), match.span('stamp_day')
+                yield ('time', hour * 3600 + minute * 60 + second, zone), (match.start('stamp_clock'), match.end())
+            continue
         if match['date']:
             try:
-                value = date.fromisoformat(literal)
+                value = date.fromisoformat(match['date'])
             except ValueError:
                 continue
             yield ('date', value), match.span()
@@ -55,13 +76,13 @@ def _schedule_values(text):
             zone = _zone_key(match['zone'])
         except ValueError:
             continue
-        yield ('time', hour * 60 + minute, zone), match.span()
+        yield ('time', hour * 3600 + minute * 60, zone), match.span()
 
 
 def _date_time_pairs(text, values):
     for (first, (start, left_end)), (second, (right_start, end)) in zip(values, values[1:]):
         gap = text[left_end:right_start]
-        if first[0] == 'date' and second[0] == 'time' and _DATE_TIME_GAP.fullmatch(gap):
+        if first[0] == 'date' and second[0] == 'time' and (gap.upper() == 'T' or _DATE_TIME_GAP.fullmatch(gap)):
             yield ('date_time', first, second), (start, end)
         if first[0] == 'time' and second[0] == 'date' and _TIME_DATE_GAP.fullmatch(gap):
             yield ('date_time', second, first), (start, end)
