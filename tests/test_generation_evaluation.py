@@ -54,3 +54,35 @@ class GenerationEvaluationTests(unittest.TestCase):
                          manifest|dict(cases=manifest['cases']*2)):
                 path.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):evaluate_generation(path)
+
+    def test_duplicate_fixture_fields_fail_before_provider_invocation(self):
+        manifest = FIXTURE.read_bytes()
+        messages = (FIXTURE.parent / 'messages.jsonl').read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'manifest.json'
+            jsonl = path.with_name('messages.jsonl')
+            path.write_bytes(manifest.replace(b'"query": "demo"', b'"query": "ignored","query": "demo"', 1))
+            jsonl.write_bytes(messages)
+            with self.assertRaisesRegex(ValueError, 'manifest.*unique fields'):
+                evaluate_generation(path)
+            path.write_bytes(manifest)
+            jsonl.write_bytes(messages.replace(b'"body":', b'"body":"ignored","body":', 1))
+            with self.assertRaisesRegex(ValueError, 'message line 1.*unique fields'):
+                evaluate_generation(path)
+
+    def test_fixture_size_limit_accepts_the_boundary(self):
+        manifest = FIXTURE.read_bytes().ljust(200_000)
+        messages = (FIXTURE.parent / 'messages.jsonl').read_bytes().ljust(200_000)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'manifest.json'
+            jsonl = path.with_name('messages.jsonl')
+            path.write_bytes(manifest)
+            jsonl.write_bytes(messages)
+            self.assertEqual(13, evaluate_generation(path)['passed'])
+            path.write_bytes(manifest + b' ')
+            with self.assertRaisesRegex(ValueError, 'manifest exceeds'):
+                evaluate_generation(path)
+            path.write_bytes(manifest)
+            jsonl.write_bytes(messages + b' ')
+            with self.assertRaisesRegex(ValueError, 'messages exceeds'):
+                evaluate_generation(path)

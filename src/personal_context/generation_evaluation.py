@@ -11,6 +11,16 @@ from .generation_format import parse_proposal,PROMPT_VERSION
 from .memory import Memory
 from .messages import Message
 from .store import Store
+from .strict_json import DuplicateJSONField, unique_object
+
+
+def _read_input(path, description):
+    limit = 200_000
+    with path.open('rb') as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f'{description} exceeds 200,000 bytes')
+    return raw
 
 
 class ScriptedProvider:
@@ -21,15 +31,25 @@ class ScriptedProvider:
 
 
 def evaluate_generation(manifest_path):
-    path=Path(manifest_path);raw=path.read_bytes()
-    if len(raw)>200_000:raise ValueError('Drafting manifest exceeds 200,000 bytes')
-    manifest=json.loads(raw)
+    path = Path(manifest_path)
+    raw = _read_input(path, 'Drafting manifest')
+    try:
+        manifest = json.loads(raw, object_pairs_hook=unique_object)
+    except (DuplicateJSONField, json.JSONDecodeError, UnicodeDecodeError):
+        raise ValueError('Drafting manifest must be valid JSON with unique fields') from None
     if (not isinstance(manifest,dict) or type(manifest.get('version')) is not int or manifest['version']!=1
             or manifest.get('kind')!='synthetic generation contract regression' or manifest.get('messages')!='messages.jsonl'):
         raise ValueError('Invalid scripted drafting manifest')
-    fixture=(path.parent/'messages.jsonl').read_bytes()
-    if len(fixture)>200_000:raise ValueError('Synthetic messages exceed 200,000 bytes')
-    messages=[Message.from_dict(json.loads(line)) for line in fixture.decode().splitlines() if line.strip()]
+    fixture = _read_input(path.parent / 'messages.jsonl', 'Synthetic messages')
+    messages = []
+    for number, line in enumerate(fixture.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            message = json.loads(line.decode('utf-8'), object_pairs_hook=unique_object)
+        except (DuplicateJSONField, json.JSONDecodeError, UnicodeDecodeError):
+            raise ValueError(f'Synthetic message line {number} must be valid JSON with unique fields') from None
+        messages.append(Message.from_dict(message))
     cases=manifest.get('cases')
     if not isinstance(cases,list) or not 1<=len(cases)<=100:raise ValueError('Use 1-100 scripted drafting cases')
     rows=[];ids=set()
