@@ -72,3 +72,12 @@ class ScheduleCheckTests(unittest.TestCase):
         self.assertEqual([{'segment': 1, 'unmatched': [
             {'kind': 'time', 'text': '3 pm'}, {'kind': 'date_time', 'text': '2026-09-03 at 2 pm.'}]}],
             schedule_checks([{'text': draft, 'citation_labels': [1, 2]}], sources))
+
+    def test_clock_first_phrases_match_by_date_and_time_in_either_order(self):
+        sources = [{'label': 1, 'quote': 'Demo 2026-09-03 at 14:00 UTC. Recap at 16:00 UTC on 2026-09-04.'}]
+        draft = 'Demo 2 pm UTC on 2026-09-03. Recap 2026-09-04 at 4 pm UTC.'
+        self.assertEqual([], schedule_checks([{'text': draft, 'citation_labels': [1]}], sources))
+        swapped = 'The demo is at 4 pm UTC on 2026-09-03.'
+        self.assertEqual([{'segment': 1, 'unmatched': [
+            {'kind': 'date_time', 'text': '4 pm UTC on 2026-09-03'}]}],
+            schedule_checks([{'text': swapped, 'citation_labels': [1]}], sources))

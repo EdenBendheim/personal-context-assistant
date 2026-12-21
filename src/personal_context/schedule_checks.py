@@ -15,6 +15,7 @@ _SCHEDULE = re.compile(
     re.IGNORECASE,
 )
 _DATE_TIME_GAP = re.compile(r'[ \t]+(?:at[ \t]+)?', re.IGNORECASE)
+_TIME_DATE_GAP = re.compile(r'[ \t]+on[ \t]+', re.IGNORECASE)
 
 
 def _zone_key(zone):
@@ -58,9 +59,12 @@ def _schedule_values(text):
 
 
 def _date_time_pairs(text, values):
-    for (day, (start, day_end)), (clock, (clock_start, end)) in zip(values, values[1:]):
-        if day[0] == 'date' and clock[0] == 'time' and _DATE_TIME_GAP.fullmatch(text[day_end:clock_start]):
-            yield ('date_time', day, clock), (start, end)
+    for (first, (start, left_end)), (second, (right_start, end)) in zip(values, values[1:]):
+        gap = text[left_end:right_start]
+        if first[0] == 'date' and second[0] == 'time' and _DATE_TIME_GAP.fullmatch(gap):
+            yield ('date_time', first, second), (start, end)
+        if first[0] == 'time' and second[0] == 'date' and _TIME_DATE_GAP.fullmatch(gap):
+            yield ('date_time', second, first), (start, end)
 
 
 def _quote_values(text):
