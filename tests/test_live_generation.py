@@ -49,6 +49,35 @@ class LiveGenerationTests(unittest.TestCase):
             self.path.write_text(json.dumps(d))
             with self.assertRaises(ValueError):load_study(self.path)
 
+    def test_manifest_and_message_files_reject_repeated_fields(self):
+        manifest = self.path.read_text()
+        self.path.write_text('{"version": 1, ' + manifest[1:])
+        with self.assertRaisesRegex(ValueError, 'manifest contains a repeated JSON field'):
+            load_study(self.path)
+        self.path.write_text(manifest)
+        fixture = self.root/'messages.jsonl'
+        fixture.write_text('{"id": "hidden", ' + fixture.read_text()[1:])
+        with self.assertRaisesRegex(ValueError, 'line 1 contains a repeated JSON field'):
+            load_study(self.path)
+
+    def test_fixture_cannot_duplicate_a_source_id_or_normalized_content(self):
+        fixture = self.root/'messages.jsonl'
+        original = fixture.read_text()
+        row = json.loads(original)
+        for change in (dict(body='Different context.'), dict(id='alias', body='  ' + row['body'])):
+            with self.subTest(change=change):
+                fixture.write_text(original + json.dumps(row | change))
+                with self.assertRaisesRegex(ValueError, 'line 2 duplicates a source ID or normalized message'):
+                    load_study(self.path)
+
+    def test_manifest_and_fixture_have_bounded_reads(self):
+        for path, label in ((self.path, 'manifest'), (self.root/'messages.jsonl', 'messages')):
+            original = path.read_bytes()
+            path.write_bytes(b' ' * 200_001)
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, f'{label} exceeds 200,000 bytes'):
+                load_study(self.path)
+            path.write_bytes(original)
+
     def test_reversed_participants_cannot_cross_the_study_split(self):
         request = self.doc['cases'][1]['request']
         request.update(owner=CONTACT, contact=OWNER)

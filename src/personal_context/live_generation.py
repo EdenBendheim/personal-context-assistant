@@ -14,6 +14,7 @@ from .generation_format import PROMPT_VERSION
 from .messages import Message
 from .model_options import add_model_options, configured_provider
 from .store import Store
+from .strict_json import load_unique_json, read_bounded
 from .retrieval_options import add_retrieval_options, retrieval_for, description
 
 MODES = ('generic', 'context', 'personalized')
@@ -21,16 +22,30 @@ MODES = ('generic', 'context', 'personalized')
 
 def load_study(path):
     path = Path(path)
-    raw = path.read_bytes()
-    fixture = (path.parent/'messages.jsonl').read_bytes()
-    if len(raw) > 200_000 or len(fixture) > 200_000:
-        raise ValueError('Synthetic reply inputs exceed 200,000 bytes')
-    doc = json.loads(raw)
+    raw = read_bounded(path, 200_000, 'Synthetic reply manifest')
+    doc = load_unique_json(raw, 'Synthetic reply manifest')
     if (not isinstance(doc, dict) or doc.get('version') != 1 or type(doc.get('version')) is not int
             or doc.get('kind') != 'synthetic local reply study' or doc.get('messages') != 'messages.jsonl'
             or not isinstance(doc.get('cases'), list) or not 1 <= len(doc['cases']) <= 12):
         raise ValueError('Invalid bounded synthetic reply study')
-    messages = [Message.from_dict(json.loads(line)) for line in fixture.decode().splitlines() if line.strip()]
+    fixture = read_bounded(path.parent/'messages.jsonl', 200_000, 'Synthetic reply messages')
+    messages = []
+    message_ids, fingerprints = set(), set()
+    for number, line in enumerate(fixture.splitlines(), 1):
+        if not line.strip():
+            continue
+        label = f'Synthetic study message line {number}'
+        row = load_unique_json(line, label)
+        try:
+            message = Message.from_dict(row)
+        except (ValueError, TypeError, KeyError):
+            raise ValueError(f'{label} contains an invalid message') from None
+        key, fingerprint = (message.source, message.id), message.fingerprint
+        if key in message_ids or fingerprint in fingerprints:
+            raise ValueError(f'{label} duplicates a source ID or normalized message')
+        message_ids.add(key)
+        fingerprints.add(fingerprint)
+        messages.append(message)
     if any(not p.endswith('@example.invalid') for m in messages for p in (m.author, m.recipient)):
         raise ValueError('Study fixtures must use invented example.invalid participants')
     ids, scopes = set(), {}
