@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from email.errors import InvalidBase64CharactersDefect, InvalidBase64LengthDefect, InvalidBase64PaddingDefect
 from email.utils import getaddresses, parsedate_to_datetime
 import csv
 import hashlib
@@ -140,6 +141,19 @@ def _plain_text_parts(mail):
             yield part
 
 
+def _decode_text_part(part):
+    payload = part.get_payload(decode=True)
+    if any(isinstance(defect, (InvalidBase64CharactersDefect, InvalidBase64LengthDefect,
+                               InvalidBase64PaddingDefect)) for defect in part.defects):
+        raise ValueError("Invalid Base64 text body")
+    try:
+        return payload.decode(part.get_content_charset() or "utf-8") if payload else ""
+    except LookupError:
+        raise ValueError("Unsupported text character encoding") from None
+    except UnicodeDecodeError:
+        raise ValueError("Invalid text body for declared character encoding") from None
+
+
 def _mail_participants(mail):
     authors = getaddresses(mail.get_all("From", []))
     author = authors[0][1] if authors else ""
@@ -175,18 +189,10 @@ def scan_mbox(path: str | Path, *, owner: str | None = None) -> Iterator[ImportR
                     if not matching:
                         continue
                     recipients = matching
-            text = []
-            body_error = False
-            for part in _plain_text_parts(mail):
-                payload = part.get_payload(decode=True)
-                if payload:
-                    try:
-                        text.append(payload.decode(part.get_content_charset() or "utf-8", errors="replace"))
-                    except LookupError:
-                        body_error = True
-                        break
-            if body_error:
-                yield ImportRecord(number, error="Unsupported text character encoding")
+            try:
+                text = [body for part in _plain_text_parts(mail) if (body := _decode_text_part(part))]
+            except ValueError as error:
+                yield ImportRecord(number, error=str(error))
                 continue
             if not text:
                 yield ImportRecord(number, skipped="No supported plain-text body")

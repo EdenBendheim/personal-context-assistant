@@ -4,7 +4,7 @@ import mailbox
 import tempfile
 import unittest
 
-from personal_context.imports import preview_import
+from personal_context.imports import apply_import, preview_import
 from personal_context.messages import scan_mbox
 
 
@@ -42,6 +42,31 @@ class MboxTests(unittest.TestCase):
     def test_empty_mbox_has_no_records(self):
         self.path.touch()
         self.assertEqual(list(scan_mbox(self.path)), [])
+
+    def test_invalid_text_does_not_become_evidence_and_scanning_continues(self):
+        header = (
+            b"From owner@example.invalid Tue Sep  1 10:00:00 2026\n"
+            b"From: owner@example.invalid\nTo: alex@example.invalid\n"
+            b"Date: Tue, 01 Sep 2026 10:00:00 +0000\n"
+            b"Content-Type: text/plain; charset=utf-8\n"
+            b"Content-Transfer-Encoding: "
+        )
+        self.path.write_bytes(b"\n".join((
+            header + b"8bit\n\nMeeting at 1\xff:00\n",
+            header + b"base64\n\nSGVsbG8hY\n",
+            header + b"8bit\n\nMeeting at 1:00\n",
+        )))
+
+        invalid_text, invalid_base64, good_mail = scan_mbox(self.path)
+        self.assertEqual(invalid_text.error, "Invalid text body for declared character encoding")
+        self.assertEqual(invalid_base64.error, "Invalid Base64 text body")
+        self.assertIsNone(invalid_text.message)
+        self.assertIsNone(invalid_base64.message)
+        self.assertEqual(good_mail.message.body, "Meeting at 1:00")
+        db = self.path.with_suffix(".sqlite")
+        report = apply_import(self.path, db=db, format="mbox")
+        self.assertEqual((report["valid"], report["invalid"], report["inserted"]), (1, 2, 0))
+        self.assertFalse(db.exists())
 
     def test_plain_body_excludes_nested_attachments_and_encapsulated_mail(self):
         mail = email_message("outer")
