@@ -48,3 +48,14 @@ class ReviewHistoryServerTests(unittest.TestCase):
             for bad in ['?limit=0', '?limit=101', '?limit=abc', '?limit=1&limit=2', '?owner=other', '?cursor=unknown']:
                 self.assertEqual(400, self.call(route+bad)[0], (kind, bad))
         self.assertEqual(400, self.call(f'/api/reviews/{rid}/current?owner=other')[0])
+
+    def test_state_reports_revision_and_context_without_copying_wording_or_evidence(self):
+        rid, other = self.prepare()
+        route = f'/api/reviews/{rid}/state'
+        status, state, headers = self.call(route)
+        self.assertEqual(200, status)
+        self.assertEqual(dict(review_id=rid, revision=3, context_current=True), state)
+        self.assertEqual('no-store', headers['Cache-Control'])
+        self.assertEqual(400, self.call(f'/api/reviews/{other}/state')[0])
+        self.assertEqual(400, self.call(route+'?owner=other')[0])
+        self.assertEqual(401, self.call(route, headers={'Authorization':'Bearer invalid'})[0])

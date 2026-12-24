@@ -214,6 +214,10 @@ class Handler(BaseHTTPRequestHandler):
             elif method == 'GET' and len(path) == 4 and path[:2] == ['api', 'reviews'] and path[3] == 'current':
                 fields(query, ())
                 result = reviews.get(path[2], owner=owner)
+            elif method == 'GET' and len(path) == 4 and path[:2] == ['api', 'reviews'] and path[3] == 'state':
+                fields(query, ())
+                current = reviews.get(path[2], owner=owner)
+                result = {key: current[key] for key in ('review_id', 'revision', 'context_current')}
             elif (method == 'GET' and len(path) == 5 and path[:2] == ['api', 'reviews']
                     and path[3:] in (['history', 'page'], ['feedback', 'page'])):
                 fields(query, (), ('limit', 'cursor'))
