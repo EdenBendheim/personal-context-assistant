@@ -34,6 +34,7 @@ function controls() {
   const staleRevision = Boolean(review?.newer_revision);
   $("save").disabled = busy || staleRevision;
   $("record").disabled = busy || staleRevision || Boolean(dirty());
+  $("recover-review").hidden = !staleRevision || !dirty();
   $("older-reviews").disabled = busy || !reviewCursor;
   $("older-memories").disabled = busy || !memoryCursor;
   $("older-memory-history").disabled = busy || !memoryHistoryCursor;
@@ -262,10 +263,12 @@ async function refreshMetrics() {
   const stats = await api(`/api/summary?contact=${encodeURIComponent($("contact").value)}`);
   $("metrics").textContent = `${stats.reviews} saved · ${stats.context_current_reviews} with current context · ${stats.stale_context_reviews} with changed context · ${stats.rated_current_revisions} current revisions rated · ${stats.changed_drafts} edited. Decisions: ${JSON.stringify(stats.decisions)}. ${stats.metric_note}`;
 }
-async function load(id, {resetSaved = false, preserveTask = false} = {}) {
+async function load(id, {resetSaved = false, preserveTask = false, preserveDraft = false} = {}) {
   const result = await api(`/api/reviews/${encodeURIComponent(id)}/current`);
   const keepTask = preserveTask && result.review_id === review?.review_id;
+  const pendingWording = keepTask && preserveDraft ? $("draft").value : null;
   render(result, {preserveTask: keepTask});
+  if (pendingWording !== null) $("draft").value = pendingWording;
   resetDraftHistories();
   const [wording, feedback] = await Promise.all([
     api(`/api/reviews/${encodeURIComponent(id)}/history/page`),
@@ -316,6 +319,12 @@ $("load").addEventListener("click", () => {
   if (!discardAllowed(false, true)) return;
   perform(async () => { if (!$("saved").value) throw new Error("Choose a saved review first"); await load($("saved").value); notice("Saved review reopened."); });
 });
+$("recover-review").addEventListener("click", () => perform(async () => {
+  if (!review?.newer_revision || !dirty()) return;
+  await load(review.review_id, {preserveTask: true, preserveDraft: true});
+  $("history").closest("details").open = true;
+  notice("Latest revision loaded. Compare your unsaved wording with the saved revision below.");
+}));
 $("older-reviews").addEventListener("click", () => perform(async () => {
   if (!reviewCursor) return;
   const page = await api(`/api/reviews/page?contact=${encodeURIComponent($("contact").value)}&cursor=${encodeURIComponent(reviewCursor)}`);
