@@ -31,7 +31,9 @@ function notice(text, error = false) {
 function dirty() { return review && $("draft").value !== review.text; }
 function controls() {
   document.querySelectorAll("input,select,textarea,button").forEach(el => { el.disabled = busy; });
-  $("record").disabled = busy || Boolean(dirty());
+  const staleRevision = Boolean(review?.newer_revision);
+  $("save").disabled = busy || staleRevision;
+  $("record").disabled = busy || staleRevision || Boolean(dirty());
   $("older-reviews").disabled = busy || !reviewCursor;
   $("older-memories").disabled = busy || !memoryCursor;
   $("older-memory-history").disabled = busy || !memoryHistoryCursor;
@@ -67,7 +69,11 @@ async function request(path, options) {
   const response = await fetch(path, { ...options,
     headers: { ...options.headers, Authorization: `Bearer ${globalThis.reviewToken}` }, cache: "no-store" });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Local review request failed");
+  if (!response.ok) {
+    const error = new Error(result.error || "Local review request failed");
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 async function api(path, payload) {
@@ -156,8 +162,28 @@ function renderSegments(result, sources) {
   $("generation-provenance").textContent = JSON.stringify(result.original.generation_provenance || {}, null, 2);
 }
 function renderReviewState() {
+  if (review.newer_revision) {
+    $("review-state").textContent = `Saved revision ${review.newer_revision} is newer. Reopen before saving or rating.`;
+    return;
+  }
   const state = review.context_current ? "context unchanged" : "context changed — rebuild before marking usable";
   $("review-state").textContent = `Saved revision ${review.revision} · ${state}`;
+}
+async function refreshReviewState() {
+  if (!review) return;
+  const current = await api(`/api/reviews/${encodeURIComponent(review.review_id)}/state`);
+  review.context_current = current.context_current;
+  review.newer_revision = current.revision !== review.revision ? current.revision : null;
+  renderReviewState();
+}
+async function writeReview(action, payload) {
+  try {
+    await api(`/api/reviews/${encodeURIComponent(review.review_id)}/${action}`,
+      {expected_revision: review.revision, ...payload});
+  } catch (error) {
+    if (error.status === 409) await refreshReviewState();
+    throw error;
+  }
 }
 function render(result, {preserveTask = false} = {}) {
   review = result;
@@ -311,13 +337,13 @@ $("older-feedback").addEventListener('click', () => perform(async () => {
 $("support").addEventListener("change", controls);
 $("draft").addEventListener("input", () => { controls(); notice(dirty() ? "Unsaved wording — save before rating." : "Wording matches the saved revision."); });
 $("save").addEventListener("click", () => perform(async () => {
-  await api(`/api/reviews/${review.review_id}/edit`, { expected_revision: review.revision, text: $("draft").value });
+  await writeReview("edit", {text: $("draft").value});
   await load(review.review_id, {preserveTask: true}); notice("Wording saved.");
 }));
 $("feedback-form").addEventListener("submit", event => {
   event.preventDefault(); perform(async () => {
     if (dirty()) throw new Error("Save wording before recording feedback");
-    await api(`/api/reviews/${review.review_id}/feedback`, { expected_revision: review.revision,
+    await writeReview("feedback", {
       decision: $("decision").value, retrieval: $("retrieval").value, style: $("style").value, support: $("support").value, notes: $("feedback-notes").value });
     await load(review.review_id, {preserveTask: true}); notice("Feedback recorded for the saved wording.");
   });
@@ -429,11 +455,7 @@ $("older-memory-history").addEventListener("click", () => perform(async () => {
 async function afterMemory(item) {
   memoryBaseline = ""; memoryItem = item;
   await refreshMemory();
-  if (review) {
-    const current = await api(`/api/reviews/${review.review_id}`);
-    review.context_current = current.context_current;
-    $("review-state").textContent = current.revision !== review.revision ? "Review changed in another editor — reopen before saving or rating." : `Saved revision ${review.revision} · ${current.context_current ? "context unchanged" : "context changed — rebuild before marking usable"}`;
-  }
+  await refreshReviewState();
   await refreshMetrics();
   notice("Memory saved. Use a cutoff after its revision time and rebuild to use the change.");
 }
@@ -604,9 +626,7 @@ $("import-apply").addEventListener("click", () => perform(async () => {
   try {
     await refreshContacts();
     if (review) {
-      const current = await api(`/api/reviews/${encodeURIComponent(review.review_id)}/current`);
-      review.context_current = current.context_current;
-      renderReviewState();
+      await refreshReviewState();
       await refreshMetrics();
     } else {
       await refreshContact();
