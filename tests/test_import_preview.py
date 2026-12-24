@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from personal_context.cli import main
-from personal_context.imports import apply_previewed_import, plan_import
+from personal_context.imports import StaleImportPreview, apply_previewed_import, plan_import
 from personal_context.messages import Message
 from personal_context.store import Store
 
@@ -258,6 +258,25 @@ class PreviewTests(unittest.TestCase):
             self.assertEqual((report["invalid"], report["inserted"]), (2, 0))
             self.assertNotIn("PRIVATE", output.getvalue())
             self.assertEqual(db.read_bytes(), original)
+
+    def test_discord_cli_binds_normalized_mapping_even_when_every_row_is_skipped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "fixture.csv"
+            path.write_text("ID,Timestamp,Contents\n1,2026-09-01 12:00:00,\n")
+            db = Path(folder) / "absent.sqlite"
+            options = dict(db=db, format="discord-csv", owner="Owner", contact="Alex", thread="channel-1")
+            report = plan_import(path, **options).report
+            self.assertEqual(report["mapping"], dict(owner="owner", contact="alex", thread="channel-1"))
+            self.assertEqual(report["skipped"], 1)
+            expected = report["preview_sha256"]
+            equivalent = options | dict(owner=" owner ", contact=" ALEX ", thread=" channel-1 ")
+            self.assertEqual(plan_import(path, **equivalent).report["preview_sha256"], expected)
+            for different in (dict(owner="Another"), dict(contact="Another"), dict(thread="another")):
+                with self.subTest(different=different), self.assertRaises(StaleImportPreview):
+                    apply_previewed_import(path, expected_preview=expected, **(options | different))
+            with self.assertRaisesRegex(ValueError, "Owner and contact must be different"):
+                plan_import(path, **(options | dict(contact=" owner ")))
+            self.assertFalse(db.exists())
 
     def test_csv_errors_are_collected_after_valid_rows(self):
         with tempfile.TemporaryDirectory() as folder:

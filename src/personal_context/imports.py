@@ -35,15 +35,18 @@ class ImportPlan:
     report: dict
 
 
-def _records(path, format, owner, contact, thread):
+def _file_import(path, format, owner, contact, thread):
     if format == "discord-csv":
         if not all((owner, contact, thread)):
             raise ValueError("Discord import requires --owner, --contact, and --thread")
-        return scan_discord_csv(path, author=owner, recipient=contact, thread=thread)
+        owner, mapping = _discord_mapping(owner, contact, thread)
+        mapping = {"owner": owner, **mapping}
+        records = scan_discord_csv(path, author=owner, recipient=mapping["contact"], thread=mapping["thread"])
+        return records, mapping
     if format == "mbox":
-        return scan_mbox(path)
+        return scan_mbox(path), None
     if format == "jsonl":
-        return scan_jsonl(path)
+        return scan_jsonl(path), None
     raise ValueError("Unsupported import format")
 
 
@@ -133,7 +136,8 @@ def plan_import(path: str | Path, *, db: str | Path, format: str = "jsonl",
                 owner: str | None = None, contact: str | None = None,
                 thread: str | None = None) -> ImportPlan:
     """Return both inspection counts and a materialized list of candidate messages."""
-    with _planned(_records(path, format, owner, contact, thread), db, format) as (_, staged, report):
+    records, mapping = _file_import(path, format, owner, contact, thread)
+    with _planned(records, db, format, mapping=mapping) as (_, staged, report):
         return ImportPlan(list(staged.messages()), report)
 
 
@@ -141,7 +145,8 @@ def preview_import(path: str | Path, *, db: str | Path, format: str = "jsonl",
                    owner: str | None = None, contact: str | None = None,
                    thread: str | None = None) -> dict:
     """Return inspection counts without materializing candidate messages."""
-    with _planned(_records(path, format, owner, contact, thread), db, format) as (_, _, report):
+    records, mapping = _file_import(path, format, owner, contact, thread)
+    with _planned(records, db, format, mapping=mapping) as (_, _, report):
         return report | {"preview": True, "inserted": 0}
 
 
@@ -150,11 +155,16 @@ def _review_mapping(format, owner, contact, thread):
         if contact is not None or thread is not None:
             raise ValueError("Contact and channel mapping are only used for Discord CSV")
         return None
-    _, contact = scope(owner, contact)
+    _, mapping = _discord_mapping(owner, contact, thread)
+    return mapping
+
+
+def _discord_mapping(owner, contact, thread):
+    owner, contact = scope(owner, contact)
     thread = nonempty(thread, "Channel ID")
     if any(len(value) > 256 or not value.isprintable() for value in (contact, thread)):
         raise ValueError("Contact and channel IDs must be printable and at most 256 characters")
-    return dict(contact=contact, thread=thread)
+    return owner, dict(contact=contact, thread=thread)
 
 
 def _uploaded_records(payload, format, owner, mapping):
@@ -217,7 +227,8 @@ def apply_import(path: str | Path, *, db: str | Path, expected_preview: str | No
                  format: str = "jsonl", owner: str | None = None, contact: str | None = None,
                  thread: str | None = None) -> dict:
     """Insert staged candidates atomically, optionally binding them to a preview."""
-    return _apply_records(_records(path, format, owner, contact, thread), db, format, expected_preview)
+    records, mapping = _file_import(path, format, owner, contact, thread)
+    return _apply_records(records, db, format, expected_preview, mapping=mapping)
 
 
 def apply_review_import(payload: bytes, *, db: str | Path, owner: str, expected_preview: str,
