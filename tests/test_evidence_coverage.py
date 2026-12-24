@@ -43,6 +43,20 @@ class EvidenceCoverageTests(unittest.TestCase):
                 path.write_text(json.dumps(doc))
                 with self.assertRaises(ValueError): load_annotations(path, self.inputs)
 
+    def test_repeated_case_annotation_cannot_hide_required_evidence(self):
+        original = json.loads(self.path.read_text())
+        labels = json.dumps(original['required_sources'])
+        original['required_sources'] = None
+        header = json.dumps(original).replace('null', '{"hana-equipment": [], ' + labels[1:], 1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'labels.json'
+            path.write_text(header)
+            with self.assertRaisesRegex(ValueError, 'Source annotation file contains a repeated JSON field'):
+                load_annotations(path, self.inputs)
+            path.write_bytes(b' ' * 100_001)
+            with self.assertRaisesRegex(ValueError, 'Source annotation file exceeds 100,000 bytes'):
+                load_annotations(path, self.inputs)
+
     def test_new_followup_inputs_validate_without_evaluation_or_model_calls(self):
         from personal_context.evidence_coverage import main
         root=ROOT/'examples/reply_followups';out=StringIO()

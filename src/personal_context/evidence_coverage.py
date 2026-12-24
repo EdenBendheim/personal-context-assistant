@@ -8,14 +8,13 @@ from pathlib import Path
 from .drafts import DraftEngine, DraftRequest
 from .live_generation import load_study, MODES
 from .store import Store
+from .strict_json import load_unique_json, read_bounded
 from .retrieval_options import add_retrieval_options, retrieval_for, description
 
 
 def load_annotations(path, inputs):
-    raw = Path(path).read_bytes()
-    if len(raw) > 100_000:
-        raise ValueError('Source annotations exceed 100,000 bytes')
-    doc = json.loads(raw)
+    raw = read_bounded(path, 100_000, 'Source annotation file')
+    doc = load_unique_json(raw, 'Source annotation file')
     if (not isinstance(doc, dict) or set(doc) != {'version', 'study_sha256', 'required_sources'}
             or type(doc['version']) is not int or doc['version'] != 1
             or doc['study_sha256'] != inputs['fingerprint']
