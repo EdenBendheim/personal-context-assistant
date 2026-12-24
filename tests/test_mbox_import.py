@@ -4,6 +4,7 @@ import mailbox
 import tempfile
 import unittest
 
+from personal_context.imports import preview_import
 from personal_context.messages import scan_mbox
 
 
@@ -27,6 +28,20 @@ class MboxTests(unittest.TestCase):
                 box.add(mail)
         finally:
             box.close()
+
+    def test_non_mbox_file_blocks_preview_without_creating_database(self):
+        self.path.write_bytes(b"From: owner@example.invalid\n\nSynthetic standalone email.")
+        db = self.path.with_suffix(".sqlite")
+        report = preview_import(self.path, db=db, format="mbox")
+        self.assertFalse(report["ready"])
+        self.assertEqual(report["errors"], [
+            {"record": 1, "reason": "MBOX must start with a From envelope line"},
+        ])
+        self.assertFalse(db.exists())
+
+    def test_empty_mbox_has_no_records(self):
+        self.path.touch()
+        self.assertEqual(list(scan_mbox(self.path)), [])
 
     def test_plain_body_excludes_nested_attachments_and_encapsulated_mail(self):
         mail = email_message("outer")

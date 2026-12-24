@@ -167,9 +167,6 @@ def _uploaded_records(payload, format, owner, mapping):
             yield from scan_discord_csv_lines(stream, author=owner, recipient=mapping["contact"],
                                               thread=mapping["thread"])
     elif format == "mbox":
-        if not payload.startswith(b"From "):
-            yield ImportRecord(1, error="MBOX must start with a From envelope line")
-            return
         # The standard MBOX reader requires a seekable file.
         with TemporaryDirectory() as scratch:
             path = Path(scratch) / "upload"

@@ -151,6 +151,11 @@ def _mail_participants(mail):
 
 def scan_mbox(path: str | Path, *, owner: str | None = None) -> Iterator[ImportRecord]:
     """Read plain-text MBOX mail, optionally selecting the normalized owner first."""
+    with Path(path).open("rb") as stream:
+        prefix = stream.read(5)
+    if prefix and prefix != b"From ":
+        yield ImportRecord(1, error="MBOX must start with a From envelope line")
+        return
     box = mailbox.mbox(str(path), create=False)
     try:
         for number, mail in enumerate(box, 1):
