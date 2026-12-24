@@ -13,6 +13,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Stage CLI export records and duplicate keys on local disk, inspect every record and stream candidates into one transaction.
 - [x] Preview and apply bounded JSONL, MBOX, and Discord CSV uploads in the local review workspace.
 - [x] Preview a bounded sample of new messages with normalized text and source details.
+- [x] Reject invalid MBOX envelopes and undecodable plain text in both import paths, and bind normalized Discord mappings to CLI previews.
 - [x] Distinguish conflicting provider IDs from true duplicates and recheck conflicts atomically at apply time.
 - [x] Add conversation-level development/evaluation manifests and a fixed synthetic reply-context retrieval benchmark.
 - [x] Define contact-scoped, source-aware memory with immutable correction/withdrawal history.
@@ -44,6 +45,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Browse memory and revision history with bounded, source-aware pages that preserve unsaved wording.
 - [x] Browse draft wording and revision-bound feedback with separate bounded pages, preserving unsaved editors.
 
+- [x] Preserve local draft wording through a concurrent save and provide a disposable two-tab demo.
 - [x] Build contact selection, source inspection, draft editing/reopening, and feedback in a local review interface.
 - [x] Link each generated quote to its source and keep pending reply inputs when saving or rating the current draft.
 - [x] Add cited-memory creation/correction/withdrawal to that browser interface.
@@ -65,6 +67,7 @@ Started September 29, 2026. Dates below are targets, not completed claims.
 - [x] Explain archived outcomes by task criterion and by matched case and mode.
 - [x] Compare complete reviews across shuffle seeds and locate outcome-changing disagreements.
 - [x] Keep both directions of a conversation in one reply-study split, validate scripted fixtures, and align browser rating completion with coordinator rules.
+- [x] Validate bounded reply-study and source-label inputs before evaluation and reject ambiguous JSON and duplicate messages.
 - [ ] Collect independent human ratings and inspect disagreements before further prompt changes.
 - [ ] Approximately 50 held-out reply situations, subject to suitable data availability.
 - [ ] Blind style/preference comparison with generic drafting, factual support, edits, latency/cost.

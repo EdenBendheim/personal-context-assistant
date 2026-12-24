@@ -7,6 +7,10 @@ generated quote to open its full source and provenance. Saving wording or
 feedback keeps the reply inputs you have prepared for the next draft.
 [Check timestamp and scheduling examples](#scheduling-review-hints)
 
+**December 24 browser review.** Keep your unsaved wording when another tab
+saves a newer revision. Compare the competing wording in history before
+saving your changes. [Try the two-tab demo](#try-the-two-tab-review-demo)
+
 **December 19 scheduling review.** The browser flags changed or omitted
 time zones and dates paired with a different time in the cited quotes.
 [See the supported formats and examples](#scheduling-review-hints)
@@ -331,9 +335,9 @@ figures describe this fixture and machine.
 
 JSONL requires string fields `id`, `source`, `thread`, `author`, `recipient`, `timestamp`, and `body`. Timestamps must carry a timezone. Each record describes one directed message. Participant identifiers are case-folded; use stable account identifiers rather than display names.
 
-MBOX import skips HTML-only mail and excludes attached and encapsulated mail from message bodies. It emits one record per `To` recipient and uses `X-GM-THRID` or the first `References` ID when available. Other mail headers, group-chat membership, rich text, and HTML conversion are outside this first version. Quote cleanup is a heuristic and should be inspected when building an evaluation set.
+MBOX import skips HTML-only mail and excludes attached and encapsulated mail from message bodies. A nonempty export must start with a `From ` envelope, and corrupt Base64 or undecodable plain text blocks apply. It emits one record per `To` recipient and uses `X-GM-THRID` or the first `References` ID when available. Other mail headers, group-chat membership, rich text, and HTML conversion are outside this first version. Quote cleanup is a heuristic and should be inspected when building an evaluation set.
 
-Discord CSV import expects `ID`, `Timestamp`, and `Contents`, with explicit `--owner`, `--contact`, and `--thread`. The account's export contains its own messages; this importer does not invent missing incoming messages. Naive Discord export timestamps are treated as UTC. Prefer normalized JSONL if your export differs.
+Discord CSV import expects `ID`, `Timestamp`, and `Contents`, with explicit `--owner`, `--contact`, and `--thread`. The preview binds the normalized owner, contact, and channel even if every row is skipped. Run a fresh preview for older Discord CLI digests. The account's export contains its own messages; this importer does not invent missing incoming messages. Naive Discord export timestamps are treated as UTC. Prefer normalized JSONL if your export differs.
 
 Real exports belong in ignored `exports/` or `data/` directories. Only synthetic fixtures belong in the public repository. The CLI imports local files and displays context; it has no message-sending integration.
 
@@ -489,7 +493,7 @@ python3 -m personal_context.review_server --db data/demo.sqlite \
 
 The server opens an existing database by default. Pass `--initialize` to create an empty database in an existing directory. The server binds only to `127.0.0.1` and prints its URL and a random per-launch bearer token to the local terminal. Requests use `Authorization: Bearer TOKEN`. Keep that token local. `GET /api/contacts` lists only this owner's conversations. `GET /api/reviews?contact=...`, `GET /api/reviews/ID`, and `GET /api/summary?contact=...` inspect saved work. `POST /api/reviews` takes contact/before/query and optional mode/limit; `/api/reviews/ID/edit` and `/feedback` use the fields described above. The owner is fixed at launch; a request cannot override it. `GET /api/reviews/page?contact=...` provides 25 saved reviews at a time (configurable `limit` from 1 to 100), topic/mode/revision metadata and an optional `next_cursor`. Supply that review ID as `cursor` for the next page. The cursor must belong to this owner/contact. Ordering uses creation time plus review ID, so new reviews do not shift an in-progress page. A removed cursor requires a list reload. The older `/api/reviews` route remains capped at 100 for compatibility.
 
-Responses are uncached. Unexpected Host/Origin headers and unauthenticated API reads/writes are rejected; there is no cross-origin access. JSON bodies are bounded and each request uses its own SQLite connection. Conflicting edits/usable labels return HTTP 409. Traffic paths and message bodies are not logged. This local single-user server is not an internet deployment service. There is no sending endpoint.
+Responses are uncached. Unexpected Host/Origin headers and unauthenticated API reads/writes are rejected; there is no cross-origin access. JSON bodies are bounded and each request uses its own SQLite connection. Conflicting edits/usable labels return HTTP 409. An authenticated `GET /api/reviews/ID/state` checks the owner’s saved revision and source freshness without returning wording or citations. Traffic paths and message bodies are not logged. This local single-user server is not an internet deployment service. There is no sending endpoint.
 
 ## Review in the browser
 
@@ -497,10 +501,32 @@ Start the server using the command above and open the printed `http://127.0.0.1:
 
 1. Select a contact, topic, exclusive ISO cutoff, and draft mode; create a review. Saved-review labels include their topic and revision; use **Load older reviews** to browse beyond the first page without discarding open or unsaved wording.
 2. Inspect historical message/memory snippets, source provenance, and separate outbound writing examples.
-3. Edit and save wording. Unsaved wording must be saved before rating; conflicting editors require a reload.
+3. Edit and save wording. Save unsaved wording before rating. If another tab saves a newer revision, choose **Open latest and keep my wording** to carry your changes into the latest editor and inspect the saved wording history.
 4. Record a decision plus retrieval/style feedback. Reopen the saved review after a restart to inspect revisions and earlier ratings.
 
 Contact changes and navigation protect unsaved wording. The interface uses text nodes for message content, a restrictive content-security policy, no external assets, and a responsive layout. A changed-context review cannot be marked usable until rebuilt. Citations still describe the original extractive quotes; they do not automatically validate your edited prose. Cited memory can be created, corrected, and withdrawn in the same workspace.
+
+### Try the two-tab review demo
+
+Run from the repository root.
+
+```sh
+PYTHONPATH=src python3 -m personal_context.review_conflict_demo
+```
+
+The demo seeds a temporary database with invented messages, prints its
+loopback URL, and removes the database on a normal exit. It uses the
+built-in extractive draft engine.
+
+1. In the first tab, select `alex@example.invalid`, enter `demo` as the
+   topic and `2026-09-04T00:00:00Z` as the cutoff, then create a review.
+2. In a second tab, open the same URL and reopen the saved review. Change
+   the wording and save revision 2.
+3. In the first tab, enter different wording and click **Save wording**.
+   The notice identifies the newer revision and keeps what you typed.
+4. Choose **Open latest and keep my wording**. Compare your edits with
+   revision 2 in **Wording history**, then save revision 3 and review it
+   before recording feedback.
 
 ### Try a browser import
 

@@ -1,5 +1,26 @@
 # Development log
 
+## December 24, 2026
+
+- The browser checks the saved revision without loading wording. When a
+  second tab saves first, the stale editor keeps local text and disables
+  saving and rating. Reopening the newer revision carries local wording
+  into the editor and displays saved wording history for comparison.
+- The CLI and browser now share MBOX envelope and text validation. CLI
+  Discord preview digests bind the normalized mapping even when all
+  rows are skipped.
+- Bounded synthetic reply inputs reject repeated JSON keys, duplicate IDs,
+  and duplicate normalized content. Source annotation files reject repeated
+  keys before a label can overwrite another.
+- Playwright reproduced the conflict and saved recovered wording as
+  revision 3 against a disposable synthetic workspace. All 254 Python
+  tests, six JavaScript tests, 20 retrieval cases, 13 drafting cases and
+  11 scheduling cases passed. Held-out source coverage was complete for all
+  10 applicable drafts, and the archived November scores reproduced
+  byte for byte. Edited prose still needs a human support check, and
+  independent ratings remain open.
+  [Run the two-tab demo](README.md#try-the-two-tab-review-demo)
+
 ## December 20, 2026
 
 - The scheduling check matches clock-first dates and dated timestamps
